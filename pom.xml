@@ -22,7 +22,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <archunit.version>1.4.1</archunit.version>
         <wiremock.version>3.13.1</wiremock.version>
-        <testcontainers.version>1.20.6</testcontainers.version>
+        <testcontainers.version>2.0.5</testcontainers.version>
         <bootstrap.version>5.3.8</bootstrap.version>
         <bootstrap-icons.version>1.13.2</bootstrap-icons.version>
         <animate.css.version>4.1.1</animate.css.version>
