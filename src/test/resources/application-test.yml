@@ -1,0 +1,60 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:kk;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  jpa:
+    # H2 maps TEXT inconsistently vs MySQL; schema authority is MySQL (database-design.md §6).
+    hibernate.ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  thymeleaf.cache: false
+
+kidsklub:
+  node:
+    roles: web,worker
+  brand:
+    name: Kids Klub Studio Test
+    channel-brand: TestBrand
+  worker:
+    poll-interval: 5s
+    lease-duration: 2m
+    permits:
+      light: 4
+      heavy: 1
+      io: 1
+    min-free-disk: 10GB
+    scratch-dir: ./scratch
+  retention:
+    superseded-days: 30
+    failed-scratch-days: 3
+    job-days: 180
+  pipeline:
+    until-step: SCRIPT_GENERATION
+  job:
+    default-step-timeout: 30s
+    retry-base-delay: 100ms
+    retry-max-delay: 5s
+    max-deferral-age: 1h
+  encryption:
+    active-key: k-test
+    keys: k-test:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  bootstrap:
+    admin:
+      username: bootstrap-admin
+      email: admin@test.local
+      display-name: Bootstrap Admin
+      password: bootstrap-admin-pass-12
+  security:
+    lockout:
+      ip-max-attempts: 30
+      ip-window: 15m
+      username-ip-max-failures: 5
+      username-ip-window: 15m
+      username-max-failures: 10
+      username-window: 15m
+      account-lock-duration: 15m

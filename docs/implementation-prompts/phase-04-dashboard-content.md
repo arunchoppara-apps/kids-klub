@@ -93,16 +93,16 @@ mapped duplicate error).
 - The dashboard shows real topic and category counts and recent activity.
 
 ## 14. Completion checklist
-- [ ] Text utilities
-- [ ] Category CRUD + hierarchy
-- [ ] Topic CRUD + duplicates + blocklist
-- [ ] APIs
-- [ ] UI
-- [ ] CSV import (S)
-- [ ] Dashboard
-- [ ] Flags page
-- [ ] Tests
-- [ ] Docs
+- [x] Text utilities
+- [x] Category CRUD + hierarchy
+- [x] Topic CRUD + duplicates + blocklist
+- [x] APIs
+- [x] UI
+- [x] CSV import (S)
+- [x] Dashboard
+- [x] Flags page
+- [x] Tests
+- [x] Docs
 
 ## 15. Known limitations
 Search is prefix and LIKE only (no full-text). Production history shows no data until Phase 5+.

@@ -49,15 +49,24 @@ Phases 9 and 10.
    - Title, thumbnail and description are accurate (no clickbait);
    - Audio levels comfortable;
    - Made-for-kids designation correct.
+   - Synthetic-media flag reviewed against current YouTube policy.
+   - The artwork is original and not a copy of an existing character or illustration.
 9. UI:
    - Approvals queue (filters: format, category; oldest first);
    - Review page: video player, thumbnail variants, metadata preview exactly as it will be sent, QC report with
      failures highlighted, stage gallery, checklist, decision form;
    - the APPROVE button disabled if not publishable, and the server also enforces it;
    - Project QC tab: report history.
-10. `AlertService` (in-app notifications table or an in-memory list plus audit; choose one and document it):
-    triggered on job FAILED, QC_FAILED, and pending approvals older than 48 h. Optional email via `spring.mail` when
+10. `AlertService` (ADR-029: **no table**): alerts are derived by queries (jobs FAILED in the last 7 days,
+    QC_FAILED projects, pending approvals older than 48 h, channels needing re-auth, quota warnings). They appear in
+    a top-bar dropdown and on the dashboard. State changes are audited. Optional email via `spring.mail` when
     configured.
+10b. `PublishMetadataService` (ADR-027):
+    - QUALITY_VALIDATION drafts `publish_metadata` for the version (from the script, template and channel defaults,
+      plus the disclosure and attribution lines);
+    - the review page shows it and allows edits, which re-run only `MetadataCheck` and `MadeForKidsFlagCheck`;
+    - APPROVE freezes it (`frozen_at`, `approval_decision_id`);
+    - any later edit returns the project to PENDING_APPROVAL.
 11. Dashboard: pending approval count, QC failures (7 days), a production statistics chart (Chart.js stacked bar per
     week by final status).
 
@@ -65,8 +74,7 @@ Phases 9 and 10.
 `quality.{api.QualityApi, service.QualityService, service.checks.*, service.FfmpegFilterAnalysis (or in media), service.ApprovalService, job.QualityStepHandler, web.ApprovalController, web.QualityReportController}`, `shared.alert.AlertService` (or `audit`), dashboard updates.
 
 ## 7. Database changes
-If in-app notifications are persisted: `V1x__notification.sql` (id, recipient_role, type, message, link,
-read_by_json, created_at), with an ADR or decision log entry.
+None (`publish_metadata` exists in V6; alerts are derived, per ADR-029).
 
 ## 8. Integration changes
 None new.

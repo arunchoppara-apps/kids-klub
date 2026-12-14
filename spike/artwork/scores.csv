@@ -1,0 +1,3 @@
+topic_id,candidate_index,recognisability_1_5,tutorial_suitability_1_5,reviewer,notes
+# Fill after viewing target/spike/contact-sheet.html (2 reviewers recommended).
+# Best-of-3 per topic → compute recognisable rate for GO criteria (≥70% topics ≥4).

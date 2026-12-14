@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<th:block th:fragment="tree(nodes, level)">
+  <ul class="list-unstyled" th:classappend="${level > 0} ? 'ms-4 border-start ps-3' : ''">
+    <li th:each="node : ${nodes}" class="mb-2">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button th:if="${node.hasChildren}" class="btn btn-sm btn-outline-secondary" type="button"
+                data-bs-toggle="collapse" th:attr="data-bs-target='#cat-' + ${node.publicId}">
+          <i class="bi bi-chevron-down"></i>
+        </button>
+        <span th:unless="${node.hasChildren}" class="btn btn-sm invisible" aria-hidden="true">·</span>
+        <span class="fw-semibold" th:text="${node.name}">Category</span>
+        <span th:unless="${node.active}" class="badge text-bg-secondary">Inactive</span>
+        <span class="small text-muted" th:text="'(' + ${node.topicCount} + ' topics)'">0 topics</span>
+        <a class="small" th:href="@{/categories/{id}/edit(id=${node.publicId})}">Edit</a>
+        <form th:if="${node.active}" th:action="@{/categories/{id}/deactivate(id=${node.publicId})}" method="post" class="d-inline">
+          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+          <button type="submit" class="btn btn-link btn-sm p-0">Deactivate</button>
+        </form>
+        <form th:action="@{/categories/{id}/delete(id=${node.publicId})}" method="post" class="d-inline"
+              onsubmit="return confirm('Delete only if this category has no children and no topics?');">
+          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+          <button type="submit" class="btn btn-link btn-sm text-danger p-0">Delete</button>
+        </form>
+      </div>
+      <div th:if="${node.hasChildren}" class="collapse show" th:id="'cat-' + ${node.publicId}">
+        <div th:replace="~{catalog/categories/_tree :: tree(${node.children}, ${level + 1})}"></div>
+      </div>
+    </li>
+  </ul>
+</th:block>
+</html>

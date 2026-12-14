@@ -1,0 +1,97 @@
+spring:
+  application.name: kids-klub
+  config.import: optional:file:.env.local[.properties]
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties.hibernate.jdbc.time_zone: UTC
+  threads.virtual.enabled: false
+  servlet.multipart:
+    max-file-size: 50MB
+    max-request-size: 60MB
+  thymeleaf.cache: true
+  flyway:
+    enabled: true
+    fail-on-missing-locations: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  address: ${SERVER_ADDRESS:0.0.0.0}
+  forward-headers-strategy: framework
+  error:
+    include-stacktrace: never
+    include-message: never
+  servlet.session:
+    timeout: 8h
+    cookie:
+      http-only: true
+      same-site: lax
+
+management:
+  endpoints.web.exposure.include: health,info
+  endpoint.health:
+    show-details: when-authorized
+    probes.enabled: true
+  info:
+    env.enabled: true
+
+kidsklub:
+  node:
+    roles: ${KIDSKLUB_NODE_ROLES:web,worker}
+  brand:
+    name: Kids Klub Studio
+    channel-brand: DoodleKlub
+  worker:
+    poll-interval: 5s
+    lease-duration: 2m
+    permits:
+      light: 4
+      heavy: 1
+      io: 1
+    min-free-disk: 10GB
+    scratch-dir: ${KIDSKLUB_WORKER_SCRATCH_DIR:./scratch}
+  retention:
+    superseded-days: 30
+    failed-scratch-days: 3
+    job-days: 180
+  pipeline:
+    # PLACEHOLDER(phase-06…11): stop after script step until handlers for later steps exist (Phase 5B adds script handler).
+    until-step: SCRIPT_GENERATION
+  job:
+    default-step-timeout: 30m
+    retry-base-delay: 5s
+    retry-max-delay: 15m
+    max-deferral-age: 24h
+  security:
+    login-allowed-cidrs: []
+    lockout:
+      ip-max-attempts: 30
+      ip-window: 15m
+      username-ip-max-failures: 5
+      username-ip-window: 15m
+      username-max-failures: 10
+      username-window: 15m
+      account-lock-duration: 15m
+  bootstrap:
+    admin:
+      username: ${KIDSKLUB_BOOTSTRAP_ADMIN_USERNAME:}
+      email: ${KIDSKLUB_BOOTSTRAP_ADMIN_EMAIL:}
+      display-name: ${KIDSKLUB_BOOTSTRAP_ADMIN_DISPLAY_NAME:}
+      password: ${KIDSKLUB_BOOTSTRAP_ADMIN_PASSWORD:}
+  content:
+    blocked-terms:
+      - pokemon
+      - pikachu
+      - mickey mouse
+      - minnie mouse
+      - elsa
+      - frozen
+      - spongebob
+      - peppa pig
+      - minecraft
+      - mario
+      - disney
+      - marvel
+      - dc comics
+      - barbie
+      - hello kitty

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="content">
+  <form class="row g-2 mb-3" method="get" th:action="@{/jobs}">
+    <div class="col-md-3">
+      <select class="form-select" name="status">
+        <option value="">Any status</option>
+        <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}"
+                th:selected="${filterStatus == s}"></option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select class="form-select" name="type">
+        <option value="">Any type</option>
+        <option th:each="t : ${types}" th:value="${t}" th:text="${t}"
+                th:selected="${filterType == t}"></option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-outline-primary" type="submit">Filter</button>
+    </div>
+  </form>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead>
+      <tr>
+        <th>Job</th>
+        <th>Type</th>
+        <th>Status</th>
+        <th>Progress</th>
+        <th>Step</th>
+        <th>Created</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="job : ${jobs.content}">
+        <td><a th:href="@{/jobs/{id}(id=${job.publicId()})}" th:text="${job.publicId()}">id</a></td>
+        <td th:text="${job.jobType()}">PRODUCTION</td>
+        <td th:text="${job.status()}">RUNNING</td>
+        <td th:text="${job.progressPercent()} + '%'">0%</td>
+        <td th:text="${job.currentStepType()}">SCRIPT</td>
+        <td th:text="${job.createdAt()}">when</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</th:block>
+<th:block layout:fragment="scripts">
+  <script type="module" th:src="@{/js/toasts.js}"></script>
+</th:block>
+</body>
+</html>

@@ -42,9 +42,10 @@ Phases 7 and 8.
    - `drawtext` overlays using `textfile=` temp files and the bundled font path (resolved to an absolute path in
      scratch: the fonts are copied out of the JAR once);
    - the watermark `overlay` (scaled by `widthPercent`; opacity via `colorchannelmixer=aa`);
-   - audio mapping from `mix.wav` (the audio timeline must account for intro duration and transition overlaps; offset
-     the mix accordingly, or produce the mix with the intro and outro included; document the chosen alignment and
-     cover it with a test);
+   - audio mapping from `mix.wav`. **Decided by ADR-028:** the timeline is the full programme (intro, scenes, outro,
+     with transitions as overlaps). `mix.wav` already spans the whole programme, so it's mapped with no offset.
+     `xfade` offsets come from the same timeline, and a test asserts the mix and video durations match within 1
+     frame;
    - encoding from the template: libx264, profile, `pix_fmt`, crf, preset, `-g` (fps × gopSeconds), aac bitrate and
      sample rate, `-movflags +faststart`, `-shortest`.
 5. `CompositionStepHandler` (`VIDEO_COMPOSITION`, HEAVY): downloads the inputs to scratch; runs FFmpeg with progress
@@ -53,7 +54,8 @@ Phases 7 and 8.
 6. Pipeline: until Phase 10/11 the last steps are THUMBNAIL (stub not allowed) and QC. Configure the development
    pipeline to end at `VIDEO_COMPOSITION`, then set the project to `PENDING_APPROVAL`. **PLACEHOLDER(phase-11)**
    behaviour must be explicit and labelled in the UI as "QC not yet implemented".
-7. `VideoProductionService.regenerateFrom(projectId, stepType)`:
+7. `VideoProductionService.regenerateFrom(projectId, stepType)`. This is rejected while the project is SCHEDULED or
+   PUBLISHING (the concurrency rule in `state-machines.md`):
    - create a REGENERATION job for version v+1;
    - clone the upstream artefact rows to v+1, pointing at the same stored objects;
    - steps before `stepType` are SKIPPED;
@@ -63,16 +65,15 @@ Phases 7 and 8.
 9. Benchmark: a tagged test (`@Tag("benchmark")`) rendering the fixture Short and Standard projects end to end with
    mocks, logging per-step durations. Record the results in `implementation-decisions.md` and compare them with the
    estimates in `video-generation-workflow.md §6`.
-10. Dashboard worker card: queue depth per resource class, running steps, last 24 h failures, and free disk on the
-    worker (reported by worker nodes into a lightweight `worker_heartbeat` mechanism, either the existing table
-    `application_configuration` or an in-memory value for a single-node setup. **Add a migration
-    `worker_node(heartbeat)` table if multi-node visibility is needed, and record an ADR.**)
+10. Dashboard worker card: queue depth per resource class, running steps, last 24 h failures, and free disk on each
+    worker. The data comes from the `worker_node` table (ADR-029, created in V6), which `WorkerNodeHeartbeat`
+    upserts every 30 s. A node whose heartbeat is older than 2 minutes is shown as DOWN.
 
 ## 6. Classes/packages
 `video.{service.RenderPlanAssembler, service.VideoComposer, service.ClipNormalizer, service.IntroOutroRenderer, job.CompositionStepHandler, web.ProjectController (video tab, regenerate)}`; `dashboard` worker card.
 
 ## 7. Database changes
-Possibly `V1x__worker_node.sql` (see task 10), with an ADR.
+None (`worker_node` already exists in V6).
 
 ## 8. Integration changes
 FFmpeg composition.

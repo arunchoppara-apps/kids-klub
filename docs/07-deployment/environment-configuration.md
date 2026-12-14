@@ -23,7 +23,8 @@
 | `DB_PASSWORD` | prod | **yes** | MySQL password |
 | `KIDSKLUB_ENCRYPTION_KEYS` | all (local may use a dev key) | **yes** | `kid:base64key[,kid:base64key]` |
 | `KIDSKLUB_ENCRYPTION_ACTIVE_KEY` | all | no | Active key id |
-| `KIDSKLUB_BOOTSTRAP_ADMIN_USERNAME` / `_PASSWORD` | first start | **yes** (password) | Initial admin creation if no users exist |
+| `KIDSKLUB_BOOTSTRAP_ADMIN_USERNAME` / `_EMAIL` / `_DISPLAY_NAME` / `_PASSWORD` | first start | **yes** (password) | Initial admin creation if no users exist (all four required; `local` profile supplies defaults in `application-local.yml`) |
+| `KIDSKLUB_SECURITY_LOGIN_ALLOWED_CIDRS` | prod | no | Comma-separated CIDRs allowed to `POST /login` (empty = all; FR-SEC-09). Prefer Apache `Require ip` when possible |
 | `KIDSKLUB_MEDIA_SIGNING_SECRET` | local/dev (local storage) | **yes** | HMAC for `/media/{token}` |
 | `OPENAI_API_KEY` | dev/prod | **yes** | Referenced by `ai_provider_configuration.api_key_ref` |
 | `KIDSKLUB_AI_DEFAULT_PROVIDER` | optional | no | `mock` / `openai` |

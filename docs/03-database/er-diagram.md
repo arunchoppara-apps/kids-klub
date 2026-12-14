@@ -195,7 +195,25 @@ erDiagram
     VIDEO_QUALITY_REPORT ||--|{ QUALITY_CHECK_RESULT : results
     VIDEO_PROJECT ||--o{ APPROVAL_DECISION : decisions
     VIDEO_QUALITY_REPORT ||--o{ APPROVAL_DECISION : "based on"
+    VIDEO_PROJECT ||--o{ PUBLISH_METADATA : "metadata per version"
+    APPROVAL_DECISION |o--o| PUBLISH_METADATA : freezes
 
+    PUBLISH_METADATA {
+        bigint id PK
+        bigint project_id FK
+        int project_version
+        varchar title
+        boolean made_for_kids
+        boolean contains_synthetic_media
+        datetime frozen_at
+        bigint approval_decision_id FK
+    }
+    WORKER_NODE {
+        bigint id PK
+        varchar node_id UK
+        datetime heartbeat_at
+        bigint free_scratch_bytes
+    }
     VIDEO_JOB {
         bigint id PK
         bigint project_id FK
@@ -244,6 +262,7 @@ erDiagram
     YOUTUBE_CHANNEL ||--o| OAUTH_CREDENTIAL : "authorised by"
     YOUTUBE_CHANNEL ||--o{ YOUTUBE_VIDEO : hosts
     VIDEO_PROJECT ||--o{ YOUTUBE_VIDEO : "uploaded as"
+    PUBLISH_METADATA ||--o{ YOUTUBE_VIDEO : "published with"
     YOUTUBE_CHANNEL ||--o{ PUBLISHING_RULE : "has rules"
     PUBLISHING_RULE ||--o{ PUBLISHING_RULE_CATEGORY : rotates
     ART_CATEGORY ||--o{ PUBLISHING_RULE_CATEGORY : "in rotation"

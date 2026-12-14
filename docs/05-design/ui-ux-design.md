@@ -1,5 +1,10 @@
 # UI/UX Design
 
+**Admin shell:** layouts, sidebar chrome, tables, cards, and form primitives come from the **`nimbus-theme`** Maven
+dependency ([nimbus-theme-integration.md](nimbus-theme-integration.md), [ADR-031](../02-architecture/architecture-decisions.md#adr-031-nimbus-theme-maven-dependency-for-admin-ui)).
+This document defines Kids Klub **branding**, **information architecture**, **screen contents**, and **domain-specific**
+fragments (status badges, media previews).
+
 ## 1. Design goals
 A professional admin console for adults producing kids' content: **clean, colourful accents, calm surfaces**. It is
 not a child-facing UI. Priorities are clarity of production status, fast review, and safe actions (confirmations for
@@ -17,7 +22,8 @@ destructive or publishing actions).
 | `--kk-surface` | `#F8F9FC` | Page background |
 | `--kk-card` | `#FFFFFF` | Cards, radius 14 px, soft shadow |
 | `--kk-text` | `#2D3436` | Body text (contrast ≥ 7:1 on white) |
-| Fonts | **Baloo 2** (headings, 600/700), **Nunito** (body 400/600) | Self-hosted, OFL |
+| Fonts (video/Java2D) | **Baloo 2** (headings, 600/700), **Nunito** (body 400/600) | Self-hosted under `fonts/`, OFL |
+| Fonts (admin UI) | Nimbus default **Inter**; optional host override in `kidsklub-theme.css` | See [nimbus-theme-integration.md](nimbus-theme-integration.md) |
 | Icons | Bootstrap Icons | |
 | Motion | Animate.css: `animate__fadeInUp` for cards (once), `animate__pulse` for status badges in progress. Respects `prefers-reduced-motion` | |
 
@@ -59,22 +65,18 @@ video player is fluid.
 
 ## 4. Thymeleaf structure
 ```text
+# From dependency JAR (do not duplicate in this repo):
+#   templates/nimbus/layouts/*   app | auth | blank | horizontal | front
+#   templates/nimbus/fragments/* navbar, sidebar shell, assets, …
+#   templates/nimbus/components/* stat-card, table, form fields, modals, …
+
 templates/
-├── layout/main.html              # Layout Dialect decorator: head, topbar, sidebar, content, footer, toasts
-├── layout/auth.html              # login page layout
 ├── fragments/
-│   ├── header.html               # topbar
-│   ├── sidebar.html              # role-aware nav (sec:authorize)
-│   ├── footer.html
-│   ├── breadcrumbs.html          # th:fragment="breadcrumbs(items)"
-│   ├── notifications.html        # flash → toast container
-│   ├── modals.html               # confirmModal(id, title, body, actionUrl, method) with CSRF
-│   ├── pagination.html           # pagination(page, baseUrl, params)
-│   ├── forms.html                # input(field,label,type,help), select(...), textarea(...), errors
-│   ├── status-badge.html         # badge(status)
-│   ├── media.html                # videoPlayer(url,poster), artworkPreview(svgUrl), stageGallery(stages)
-│   └── empty-state.html
-├── dashboard/index.html
+│   ├── kidsklub-head.html        # extra CSS/JS after Nimbus assets (kidsklub-theme.css)
+│   ├── kidsklub-modals.html      # confirmModal with CSRF wrapping nimbus modal component
+│   ├── status-badge.html         # VideoJob / VideoProject statuses → Tone via StatusTones + kk colours
+│   └── media.html                # videoPlayer(url,poster), artworkPreview(svgUrl), stageGallery(stages)
+├── dashboard/index.html          # layout:decorate ~{nimbus/layouts/app}
 ├── categories/{list,form}.html
 ├── topics/{list,form,detail,suggestions}.html
 ├── projects/{list,new,detail}.html     # detail tabs: overview, script, artwork, audio, video, qc, publishing, history
@@ -98,6 +100,7 @@ templates/
 | Project detail | Status header with stepper (Script → Artwork → Audio → Video → QC → Approval → Publish); tabs | Regenerate from step (modal), view versions |
 | Artwork tab | Inline SVG preview with **play animation** (CSS dashoffset), stage gallery (thumbnails per stage), validation findings | Regenerate, upload SVG, approve gate |
 | Job detail | Timeline of steps with durations, attempts, failure reason, progress bar; polling JSON every 3 s | Retry from step, cancel (confirm modal) |
+| Login | Branding, username/password, CSRF; **one generic error** for all failures (ADR-030); no "user not found" | Submit (button shows spinner on post) |
 | Approval review | Video player, thumbnail variants, metadata preview (exactly as YouTube will receive it), QC report (mandatory failures highlighted), reviewer checklist | Approve / Reject / Request changes |
 | Calendar | Month/week grid; slots from rules; scheduled items as coloured chips | Click an empty slot to choose an approved video; drag to reschedule (S) |
 | Analytics | Date range, KPIs, views over time (line), category performance (bar), cost per 1k views table; "—" with a tooltip for unavailable metrics | Export CSV (S) |
@@ -118,9 +121,12 @@ templates/
   icon for status (not colour alone).
 
 ## 7. Static assets
-`static/css/app.css` (design tokens and components), `static/js/` (ES modules: `job-progress.js`, `confirm.js`,
-`toasts.js`, `calendar.js`, `charts.js`, `artwork-preview.js`). WebJars: Bootstrap 5.3, Bootstrap Icons, Animate.css
-4, Chart.js 4.
+**Nimbus (dependency JAR):** `static/nimbus/css/nimbus.css` and `nimbus.js` — do not edit in Kids Klub.
 
-CSP (prod): `default-src 'self'; img-src 'self' data: https://*.digitaloceanspaces.com; media-src 'self' https://*.digitaloceanspaces.com; script-src 'self'; style-src 'self'; frame-ancestors 'none'`.
+**Host-only:** `static/css/kidsklub-theme.css` (maps `--nm-*` tokens to §2 `--kk-*` palette), `static/js/` ES modules:
+`job-progress.js`, `confirm.js`, `toasts.js`, `calendar.js`, `charts.js`, `artwork-preview.js` (use `Nimbus.charts.create`
+for Chart.js where applicable). WebJars: Bootstrap 5.3.8, Bootstrap Icons 1.13.x (aligned with `nimbus-theme`), Animate.css,
+Chart.js 4.
+
+CSP (prod): `default-src 'self'; img-src 'self' data: https://*.digitaloceanspaces.com; media-src 'self' https://*.digitaloceanspaces.com; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'`.
 No inline scripts; nonces are used if one is ever unavoidable.

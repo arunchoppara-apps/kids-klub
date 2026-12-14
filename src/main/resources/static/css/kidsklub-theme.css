@@ -1,0 +1,29 @@
+:root {
+  --kk-primary: #6c5ce7;
+  --kk-secondary: #00b894;
+  --kk-accent-1: #fdcb6e;
+  --kk-accent-2: #ff7675;
+  --kk-accent-3: #74b9ff;
+  --kk-surface: #f8f9fc;
+  --kk-card: #ffffff;
+  --kk-text: #2d3436;
+
+  --nm-color-primary: var(--kk-primary);
+  --nm-color-success: var(--kk-secondary);
+  --nm-color-warning: var(--kk-accent-1);
+  --nm-color-danger: var(--kk-accent-2);
+  --nm-color-info: var(--kk-accent-3);
+  --nm-body-bg: var(--kk-surface);
+  --nm-card-bg: var(--kk-card);
+  --nm-body-color: var(--kk-text);
+}
+
+body {
+  background-color: var(--kk-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate__animated {
+    animation: none !important;
+  }
+}

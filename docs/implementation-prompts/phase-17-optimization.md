@@ -33,7 +33,7 @@ Phases 15 and 16.
 2. Database:
    - slow query log on MySQL; EXPLAIN on the top 10 queries;
    - add missing indexes via migrations; N+1 checks (Hibernate statistics in dev);
-   - archive old `ai_request_log` and `job_step` rows (partitioning or an archive table; document it).
+   - archive old `ai_usage_log` and `video_job_step` rows (partitioning or an archive table; document it).
 3. AI cost:
    - per-step cost report; A/B prompt versions (prompt_template versions plus a quality rating from reviewers on the
      approval page, 1–5);

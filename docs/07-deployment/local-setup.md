@@ -24,12 +24,19 @@ docker version
 ```powershell
 git clone <repo-url> kids-klub
 cd kids-klub
+# After Phase 3: install the Nimbus theme library (sibling repo; once per machine or when the theme version changes)
+cd ..\admin-theme\nimbus-theme
+..\mvnw.cmd install
+cd ..\..\kids-klub
 copy .env.example .env.local        # fill values (see environment-configuration.md); never commit
 .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local
 ```
-Open http://localhost:8080 and log in with the bootstrap admin from `.env.local`:
-- `KIDSKLUB_BOOTSTRAP_ADMIN_USERNAME`
-- `KIDSKLUB_BOOTSTRAP_ADMIN_PASSWORD`
+
+See [nimbus-theme-integration.md](../05-design/nimbus-theme-integration.md). Phase 1–2 builds do not require the theme JAR yet.
+Open http://localhost:8080 and log in with the bootstrap admin (created on first start when no users exist):
+
+- **Default (`local` profile, no `.env.local` overrides):** `bootstrap-admin` / `bootstrap-admin-pass-12` (see `application-local.yml`).
+- **Custom:** set all of `KIDSKLUB_BOOTSTRAP_ADMIN_USERNAME`, `_EMAIL`, `_DISPLAY_NAME`, and `_PASSWORD` in `.env.local` (password ≥ 12 characters). Delete `./data/` to re-run bootstrap after changing these.
 
 How env vars are loaded locally: the `local` profile imports `optional:file:.env.local[.properties]` via
 `spring.config.import`. Alternatively, set them in the IDE run configuration.

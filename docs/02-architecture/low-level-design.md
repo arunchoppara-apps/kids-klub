@@ -35,7 +35,7 @@ src/main/java/com/kidsklub/
 │   ├── web/           GlobalExceptionHandler (@ControllerAdvice), FlashMessages, PageView<T>, BreadcrumbModel
 │   ├── time/          ClockConfig (Clock bean, UTC), TimeZones
 │   ├── id/            PublicIds (UUID v7 generator)
-│   ├── crypto/        AesGcmEncryptor, EncryptionKeyRing, EncryptedStringConverter
+│   ├── crypto/        AesGcmEncryptor, EncryptionKeyRing (no JPA converter: AAD needs the row identity, ADR-025)
 │   ├── text/          SlugGenerator, TextNormalizer (topic keys), SimilarityScorer (Jaro-Winkler)
 │   ├── logging/       MdcKeys, SecretMaskingConverter (logback), MdcTaskDecorator
 │   └── config/        JpaAuditingConfig, NodeRolesProperties, @ConditionalOnWebRole/@ConditionalOnWorkerRole
@@ -72,8 +72,8 @@ ai/fixtures/             mock responses (elephant script, elephant plan, ...)
 artwork/parts/           part-library.json (eyes, mouths, leaves, wheels)
 fonts/                   Baloo2-*.ttf, Nunito-*.ttf, OFL.txt
 media/                   default intro/outro stingers (placeholder, marked), paper textures
-templates/               Thymeleaf (layout, fragments, pages per module)
-static/                  css/app.css, js/*.js, img/
+templates/               Feature pages; Nimbus layouts/components from `nimbus-theme` JAR (see nimbus-theme-integration.md)
+static/                  css/kidsklub-theme.css, js/*.js, img/  (no fork of static/nimbus/)
 messages.properties
 ```
 
@@ -105,8 +105,10 @@ Unexpected errors go to a generic 500 page with an error reference id, never a s
 | `JpaUserDetailsService` | Loads users; locked/disabled flags |
 | `PasswordConfig` | `DelegatingPasswordEncoder` (bcrypt default, strength 12) |
 | `AdminBootstrapper` | On startup, if no users exist, creates an admin from `KIDSKLUB_BOOTSTRAP_ADMIN_USERNAME/PASSWORD` env vars (fails fast in prod if missing) |
-| `LoginAttemptService` | Bucket4j per username+IP; lockout after 5 failures for 15 min |
-| `UserAdminController`, `UserForm`, `UserService` | CRUD users (ADMIN) |
+| `LoginAttemptService` | ADR-030: Bucket4j per IP, per (username, IP) and per username; sets `locked_until`; progressive delay; generic errors |
+| `LoginAuthenticationFailureHandler` | Records failure via `LoginAttemptService`, audits `LOGIN_FAILURE` / `LOGIN_LOCKOUT`, always redirects with the same flash message |
+| `UserAdminController`, `UserForm`, `UserService` | CRUD users (ADMIN); `unlockAccount`, `resetMfa` (16B) |
+| `MfaEnrollmentService`, `MfaVerificationFilter` | TOTP enrolment (QR + verify), session flag `MFA_VERIFIED` (16B, FR-SEC-08) |
 | `CurrentUser` | Helper to get the authenticated principal |
 
 Method security: `@EnableMethodSecurity`. Service methods carry `@PreAuthorize("hasAnyRole('ADMIN','CONTENT_MANAGER')")`,
@@ -178,8 +180,18 @@ public interface ImageGenerationProvider { ImageResult generate(ImageRequest req
 public interface SpeechSynthesisProvider { SpeechResult synthesize(SpeechRequest request); ProviderType type(); }
 ```
 
-`StructuredRequest<T>` carries `capability` (SCRIPT, DRAWING_PLAN, TOPIC_SUGGESTION, METADATA), `promptTemplateKey`,
-variables, a schema resource, the target class, `correlationId` (job step id) and `idempotencyKey`.
+`StructuredRequest<T>` carries `capability` (SCRIPT, DRAWING_PLAN, TOPIC_SUGGESTION, METADATA, ARTWORK_CRITIQUE),
+`promptTemplateKey`, variables, a schema resource, the target class, `correlationId` (job step id),
+`idempotencyKey`, and optional `imageAttachments` (PNG bytes, used by `ArtworkCritic`; the adapter sends them as
+image input parts; added by the architecture review).
+
+**Provider fallback rule (review):** for structured content, there is no automatic failover to a *different*
+provider type within a job, because outputs would differ in style and schema behaviour. A provider failure fails the
+step, which is retried with backoff. Priority-based selection applies only when a job starts.
+
+**Strict-mode subset (review):** OpenAI strict structured outputs support only a subset of JSON Schema. Keep the
+schemas within it (all properties required; `additionalProperties:false`; `anyOf` for stroke kinds). Enforce
+numeric bounds, lengths and grammar **server-side** in the validators, whether or not the schema can express them.
 
 | Class | Responsibility |
 |---|---|
@@ -234,7 +246,9 @@ type, path data, stroke and fill attributes, computed length).
 |---|---|
 | `DrawingPlan` (record tree) | `canvas{w:1000,h:1000}`, `palette[]`, `stages[]{key, title, strokes[]{id, kind: PATH/CIRCLE/ELLIPSE/RECT/POLYGON/PART, d/params, strokeWidth, strokeColor, fill: paletteRef?, fillOrder}}` |
 | `DrawingPlanGenerator` | Prompt (script stages + style rules + few-shot examples) → `TextGenerationProvider` with schema `drawing-plan` |
-| `DrawingPlanValidator` | Schema, bounds, primitive count, path grammar (`SvgPathParser` with whitelist `MLCQZ` absolute and relative), min/max stroke length, fills reference closed shapes, palette contrast vs background, stage count matches script ±1 |
+| `DrawingPlanValidator` | Schema, bounds, primitive count, path grammar (`SvgPathParser` with whitelist `MLCQZ` absolute and relative), min/max stroke length, fills reference closed shapes, palette contrast vs background, **stage keys exactly equal to the script's stage keys** (ADR-026), free `PATH` ≤ 6 segments |
+| `ArtworkCandidateService` | Generates N candidate plans (default 3), validates them, renders previews, and ranks them using `ArtworkCritic` (ADR-026) |
+| `ArtworkCritic` | Optional vision-model scoring of the preview PNG (recognisability and kid-appropriateness, 1–5 with reasons). **Advisory only**; uses the `TextGenerationProvider` with image input, and a mock in tests |
 | `PartLibrary` | Expands `PART` strokes (for example `eyes.round.happy` at x,y,scale) into primitives from `part-library.json` |
 | `PlanNormalizer` | Rounds coordinates, converts relative to absolute, computes bounding box, recentres and scales the subject to 70 % of the canvas |
 | `SvgExporter` | Plan → sanitised SVG (whitelisted elements `svg,g,path,circle,ellipse,rect,polygon`; no scripts, `href` or `style` URLs). Variants: OUTLINE, COLOURED, STAGE(n) |
@@ -250,7 +264,7 @@ type, path data, stroke and fill attributes, computed length).
 | Class | Responsibility |
 |---|---|
 | `Timeline` (record) | Ordered `TimelineSegment`s: `STROKE(strokeId, start, end)`, `FILL(regionId, start, end, effect)`, `HOLD`, `TRANSITION`, with frame-exact boundaries |
-| `TimelineBuilder` | Inputs: plan, scene/stage mapping, per-scene narration durations, template pacing (min stroke time, max stroke speed px/s, fill duration, hold). Distributes each scene duration across its stages by weight, and strokes by arc length. If the minimum drawing time exceeds narration, narration gets padding (silence) rather than an unreadable speed-up |
+| `TimelineBuilder` | Inputs: plan, scene/stage mapping, per-scene narration durations, template pacing (min stroke time, max stroke speed px/s, fill duration, hold). Distributes each scene duration across its stages by weight, and strokes by arc length. If the minimum drawing time exceeds narration, narration gets padding (silence) rather than an unreadable speed-up. Produces the **full programme timeline**, including the template intro and outro, with transitions as overlaps (ADR-028) |
 | `ShapeFactory` | Primitive → `Shape` (Path2D, Ellipse2D, ...), transformed from canonical 1000×1000 to a canvas area with letterbox margins per format |
 | `PathMeasure` | Flattens a shape (`FlatteningPathIterator`, flatness 0.5 px), cumulative lengths, `subPath(fraction)` |
 | `FrameRenderer` | Draws one frame: background (paper texture), completed strokes cache layer, current partial stroke, fills with alpha/clip wipe, optional pencil sprite at the tip, overlays. Uses `BufferedImage.TYPE_3BYTE_BGR` and `RenderingHints` (antialias, stroke pure) |
@@ -324,10 +338,16 @@ public interface JobStepHandler {
     ResourceClass resourceClass();          // LIGHT (AI/HTTP), HEAVY (render), IO (upload)
     StepResult execute(JobStepContext ctx) throws Exception;
 }
-public record StepResult(Outcome outcome, String message, Map<String,String> outputs) {
-    enum Outcome { SUCCEEDED, AWAITING_INPUT, SKIPPED }
+public record StepResult(Outcome outcome, String message, Map<String,String> outputs, Instant notBefore) {
+    enum Outcome { SUCCEEDED, AWAITING_INPUT, SKIPPED, DEFERRED }   // DEFERRED: back to READY at notBefore, attempt not consumed (ADR-021)
 }
 ```
+
+**Fencing (ADR-021):** every heartbeat, progress write and completion is a conditional update on
+(`id`, `status='RUNNING'`, `lease_owner`, `attempt`). Zero rows updated means the lease was lost: the executor
+cancels the handler, kills child processes and discards outputs. `StepCompletionService` persists the handler's
+domain outputs, the step outcome and the next-step promotion in **one transaction**. Lease times are derived from
+database time.
 
 | Class | Responsibility |
 |---|---|
@@ -336,7 +356,9 @@ public record StepResult(Outcome outcome, String message, Map<String,String> out
 | `JobDispatcher` (worker) | `@Scheduled(fixedDelay)` poll. For each resource class with free permits, finds candidates (`READY`, `not_before <= now`, ordered by priority then created) and claims them via `StepClaimer` |
 | `StepClaimer` | Conditional UPDATE claim (see ADR-004) |
 | `StepExecutor` | Runs the handler on a bounded `ThreadPoolTaskExecutor` per resource class. Sets MDC, heartbeat, timeout watchdog and cancellation checks. Persists the outcome and promotes the next step |
-| `LeaseHeartbeat` | Extends `lease_expires_at` every lease/3 |
+| `LeaseHeartbeat` | Extends `lease_expires_at` every lease/3 with a fenced update. If it fails for ≥ 2/3 of the lease, it signals the executor to abort |
+| `StepCompletionService` | Fenced completion: outputs, outcome and promotion in one transaction; handles `DEFERRED` (with a maximum deferral age per step type) |
+| `WorkerNodeHeartbeat` (worker) | Upserts `worker_node` every 30 s (ADR-029) |
 | `StaleLeaseRecovery` (ShedLock) | Steps with `RUNNING` and an expired lease: if attempts < max, back to `READY` with backoff; otherwise `FAILED` |
 | `ResourceGuard` | Checks free disk in the scratch dir, heap usage and system load before claiming HEAVY steps |
 | `RetryPolicy` | Backoff `base * 2^(attempt-1)` with ±20 % jitter, capped. Max attempts per step type from config |
@@ -357,9 +379,14 @@ Entities: `YouTubeChannel`, `OAuthCredential`, `YouTubeVideo`, `PublishingHistor
 | `YouTubeOAuthController` | `/channels/connect` builds the authorisation URL with `state`; `/oauth2/callback/google` exchanges the code, fetches `channels.list(mine=true)` and persists the encrypted credential |
 | `GoogleCredentialStore` | Load and save `OAuthCredential` (encrypted), refresh via `GoogleCredential`/`TokenResponse`. On `invalid_grant`, sets the channel status `REAUTH_REQUIRED`, audits and notifies |
 | `YouTubeClientFactory` | Builds `YouTube` and `YouTubeAnalytics` clients per channel |
-| `YouTubeUploadService` | Resumable `videos.insert` with chunk size 8 MB, progress listener (persists % to the step), snippet and status mapping from `PublishRequest` |
+| `YouTubeUploadService` | Orchestrates `videos.insert` via `YouTubeResumableUploadClient` (ADR-022): persists the session URI before the first byte, chunks of 8 MiB, progress written to the step, resume and completion detection via `Content-Range: bytes */N` |
+| `YouTubeResumableUploadClient` | Raw resumable protocol on `RestClient` (initiate, chunk PUT, status query). WireMock contract-tested |
+| `PublishMetadataService` | Drafts `publish_metadata` from the script, template and channel at QC time, allows edits until approval, and freezes it on approval (ADR-027) |
+| `ManualUploadExportService` | Builds the manual upload package (MP4, thumbnail, `metadata.txt`) and links a pasted video id (`publish_state=MANUAL`) (ADR-024) |
 | `YouTubeThumbnailService` | `thumbnails.set` |
-| `YouTubeMetadataMapper` | Project + script + template + channel defaults → `Video` resource. Appends disclosure and attribution lines. Enforces limits |
+| `YouTubeMetadataMapper` | **Frozen `publish_metadata`** → `Video` resource (ADR-027). The disclosure and attribution lines are already in the frozen description. Re-enforces the limits |
+| `ChannelHealthJob` (ShedLock, web) | Every 6 h: `channels.list(mine)` per channel; updates `last_verified_at` and the status |
+| `TokenReEncryptionJob` | Manual ADMIN action: re-encrypts credentials whose `key_id` isn't the active key (ADR-025) |
 | `QuotaLedger` | Estimates units per call and enforces a daily budget (Pacific-time day boundary, since YouTube quota resets at midnight PT) |
 | `UploadStepHandler`, `ThumbnailUploadStepHandler`, `VerifyUploadStepHandler` | PUBLISH job steps (verify = `videos.list` processing status) |
 | `PublishingService` | `publishNow(projectId)` or `publishScheduled(scheduleId)`. Requires `QualityApi.isPublishable` and project `APPROVED`/`SCHEDULED`. Creates the PUBLISH job |
@@ -456,4 +483,6 @@ Messages persisted to `failure_reason` are truncated to 2,000 chars and passed t
 `KidsKlubProperties` (root), `NodeRolesProperties`, `WorkerProperties` (concurrency per resource class, poll
 interval, lease duration, min free disk), `StorageProperties`, `FfmpegProperties`, `AiProperties` (defaults, pricing,
 spend caps), `YouTubeProperties` (client id ref, secret ref, redirect URI, upload chunk size, quota budget),
-`SchedulerProperties` (cron expressions), `SecurityProperties` (four-eyes, lockout).
+`SchedulerProperties` (cron expressions), `SecurityProperties` (four-eyes; lockout: `maxFailuresPerUsernameIp`,
+`maxFailuresPerUsername`, `lockoutDuration`, `ipLoginRate`, `progressiveDelayMaxSeconds`; optional
+`loginAllowedCidrs`).

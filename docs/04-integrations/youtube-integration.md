@@ -37,8 +37,13 @@ flowchart LR
 ## 4. Account setup: important compliance steps
 1. **API project audit:** videos uploaded via `videos.insert` from **unverified API projects created after
    28 July 2020 are restricted to private viewing** until the project passes a compliance audit. Submit the *YouTube
-   API Services Audit and Quota Extension* form early in Phase 12. Until it is approved, the system uploads as
-   private, and the operator can make videos public manually in YouTube Studio (documented fallback).
+   API Services Audit and Quota Extension* form once a working demo exists (after the Phase 13 dry-run). The audit
+   reviews a functioning client, a privacy policy and a public website.
+   - Until it is approved, the system uploads only as private (`youtube.api-audited=false`).
+   - **Don't assume** API-uploaded private videos can be switched to public in YouTube Studio; Google describes them as
+     *locked* private (verify current behaviour with a test upload).
+   - The go-live fallback is the **manual-upload export** (ADR-024): approved MP4, thumbnail and metadata uploaded via
+     YouTube Studio, then linked back by video id.
 2. **Quota:** the default allocation is 10,000 units/day per project. `videos.insert` is expensive; it has
    historically been documented as 1,600 units, so check the current value. `thumbnails.set` costs about 50 and
    `videos.list` 1. That allows roughly 6 uploads/day at default quota. Request an increase through the same audit
@@ -46,9 +51,12 @@ flowchart LR
 3. **Made for Kids:** every upload sets `status.selfDeclaredMadeForKids=true` (from template and channel defaults,
    which can never be null). Consequences to accept: comments disabled, no personalised ads, no notification bell
    and some features limited.
-4. **Altered or synthetic content:** `status.containsSyntheticMedia` is set per template. Cartoon-style drawings
-   generally don't need the realistic-synthetic-media disclosure, but the setting is configurable and reviewed
-   against current YouTube policy.
+4. **Altered or synthetic content:** `status.containsSyntheticMedia` comes from the template (default `false`) and
+   is frozen in `publish_metadata` (ADR-027).
+   - YouTube's disclosure targets *realistic* altered or synthetic content. Clearly animated cartoon drawings
+     generally fall outside it, but the AI-voice line in the description is always added.
+   - The value must be explicit (never null), is shown on the review page, and is part of the reviewer checklist.
+     Re-check the policy quarterly (R8).
 
 ## 5. API setup
 Maven dependencies (versions managed in Phase 12; use the latest `google-api-services-*` revisions):
@@ -145,11 +153,17 @@ public UploadOutcome upload(long channelId, Path file, Video metadata, UploadPro
     return new UploadOutcome(uploaded.getId(), uploaded.getStatus().getUploadStatus());
 }
 ```
-Resuming across restarts: the Java client handles retries within one process. For crash-resume, store the session
-URI (`youtube_video.upload_session_uri_enc`) and bytes uploaded. On restart, query the session with
-`PUT {sessionUri}` and `Content-Range: bytes */{total}`, then continue from the returned `Range`. Phase 13 implements
-this either with a raw `HttpRequest` for the resumable protocol or by restarting the upload. A restart is acceptable
-for files under 500 MB, and the choice is documented in an ADR.
+> **Superseded for production use by ADR-022.** The snippet above shows the library approach for reference only.
+> `MediaHttpUploader` can't persist or resume a session across processes, so a crash after completion but before the
+> DB update would cause a **duplicate upload**. Phase 13 implements `YouTubeResumableUploadClient`:
+> 1. initiate, and persist the encrypted session URI **before the first byte**;
+> 2. `PUT` the chunks, updating `bytes_uploaded` after each `308`;
+> 3. on retry, query with `Content-Range: bytes */{total}`:
+>    - `308` means resume from `Range`;
+>    - `200`/`201` means already complete, so read the video id from the body;
+>    - `404`/`410` means the session expired, so start a new one.
+>
+> The quota for `videos.insert` is charged at initiation, so a restarted session costs the units again.
 
 ### 8.4 Thumbnail upload
 ```java
@@ -166,8 +180,8 @@ Custom thumbnails on Shorts are not reliably supported by YouTube. For SHORT for
 
 ### 8.6 Unschedule or change time
 `videos.update(part=status)` with the new `publishAt`, or with `privacyStatus=private` and no `publishAt`. This
-requires the `youtube` or `youtube.force-ssl` scope, which is outside the MVP scopes. MVP alternative: an operator
-action in YouTube Studio, with the change recorded manually. Decision deferred to Phase 14 (ADR).
+requires `youtube.force-ssl`, which is **now part of the requested scopes** (ADR-023). `playlistItems.insert`
+requires the same scope; playlists are deferred to post-MVP to keep Phase 13 small.
 
 ## 9. Request/response examples
 ```http

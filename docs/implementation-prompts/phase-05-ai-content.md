@@ -64,8 +64,19 @@ Phases 2–4.
    On exception: classify it as retryable or not (via `ExternalServiceException.retryable`, `ProcessTimeoutException`,
    and so on); compute the backoff; and set READY with `not_before`, or FAILED (job FAILED, guard cleared).
    `QuotaExceededException` sets READY with `not_before` = the window reset and **does not** increment the attempt.
+   **Fencing (ADR-021):**
+   - heartbeats, progress writes and completion are conditional updates on
+     (`id`, `status='RUNNING'`, `lease_owner`, `attempt`);
+   - zero rows updated means the lease was lost: cancel the handler, discard outputs, log `LEASE_LOST`, and never
+     commit domain rows;
+   - `StepCompletionService` commits the handler outputs, the step outcome and the next-step promotion in one
+     transaction;
+   - lease timestamps come from database time (`SELECT CURRENT_TIMESTAMP(6)`), not node clocks;
+   - support `StepResult.Outcome.DEFERRED(notBefore)`, which returns the step to READY without consuming an attempt,
+     with a maximum deferral age per step type.
 7. `StaleLeaseRecovery` (ShedLock, every minute): RUNNING steps with an expired lease go back to READY (if
-   `attempt < max`) or FAILED.
+   `attempt < max`) or FAILED. If the job has `cancel_requested`, they become CANCELLED instead (sequence diagram
+   #21). If a heartbeat can't be written for ≥ 2/3 of the lease, the executor aborts the handler itself.
 8. Cancellation: `cancel()` sets `cancel_requested` and the job becomes CANCELLING. PENDING and READY steps become
    CANCELLED. Running handlers check `ctx.isCancelled()` cooperatively, and the executor destroys child processes in
    later phases. When the job is fully stopped, it becomes CANCELLED and the guard is cleared.
@@ -160,6 +171,10 @@ settings, and the dashboard cost cards.
   - cancel while running;
   - duplicate `createJob` for the same project is rejected;
   - "restart" simulation: a step left RUNNING with an expired lease is recovered;
+  - **fencing**: worker A's lease expires, worker B claims the step; A's late completion updates 0 rows and commits no
+    outputs, while B's completion succeeds;
+  - DEFERRED: the attempt counter is unchanged and `not_before` is respected;
+  - two dispatchers (two engine instances in one test) never claim the same step (run 100 iterations);
   - run on H2 and on MySQL.
 - 5B: WireMock contract tests (success, 429 with Retry-After then success, 500 → retry, 401 → fail,
   `insufficient_quota` → fail, invalid JSON → re-prompt → success); the end-to-end job with the mock provider

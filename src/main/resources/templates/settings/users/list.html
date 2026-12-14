@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="pageActions">
+  <a class="btn btn-primary" th:href="@{/settings/users/new}">New user</a>
+</th:block>
+<th:block layout:fragment="content">
+  <table class="table nm-table">
+    <thead>
+    <tr>
+      <th>Username</th>
+      <th>Display name</th>
+      <th>Enabled</th>
+      <th></th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="user : ${users}">
+      <td th:text="${user.username}">user</td>
+      <td th:text="${user.displayName}">name</td>
+      <td th:text="${user.enabled} ? 'Yes' : 'No'">Yes</td>
+      <td>
+        <a th:href="@{/settings/users/{id}/edit(id=${user.publicId})}">Edit</a>
+      </td>
+    </tr>
+    </tbody>
+  </table>
+</th:block>
+</body>
+</html>

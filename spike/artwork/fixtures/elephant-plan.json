@@ -1,0 +1,69 @@
+{
+  "canvas": {"width": 1000, "height": 1000},
+  "style": "SIMPLE_CARTOON",
+  "background": "#FFFDF7",
+  "palette": [
+    {"id": "body", "hex": "#90CAF9"},
+    {"id": "ear", "hex": "#F48FB1"},
+    {"id": "eye-white", "hex": "#FFFFFF"},
+    {"id": "eye-pupil", "hex": "#212121"},
+    {"id": "outline", "hex": "#263238"}
+  ],
+  "stages": [
+    {
+      "key": "body",
+      "title": "Draw a big oval body",
+      "strokes": [
+        {"id": "body-oval", "kind": "ELLIPSE", "cx": 500, "cy": 520, "rx": 200, "ry": 170, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1}
+      ]
+    },
+    {
+      "key": "head",
+      "title": "Add a round head",
+      "strokes": [
+        {"id": "body-oval", "kind": "ELLIPSE", "cx": 500, "cy": 520, "rx": 200, "ry": 170, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "head-circle", "kind": "CIRCLE", "cx": 500, "cy": 300, "r": 130, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1}
+      ]
+    },
+    {
+      "key": "ears",
+      "title": "Add floppy ears",
+      "strokes": [
+        {"id": "body-oval", "kind": "ELLIPSE", "cx": 500, "cy": 520, "rx": 200, "ry": 170, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "head-circle", "kind": "CIRCLE", "cx": 500, "cy": 300, "r": 130, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "ear-l", "kind": "ELLIPSE", "cx": 380, "cy": 240, "rx": 55, "ry": 85, "strokeWidth": 7, "stroke": "outline", "fill": "ear", "fillOrder": 2},
+        {"id": "ear-r", "kind": "ELLIPSE", "cx": 620, "cy": 240, "rx": 55, "ry": 85, "strokeWidth": 7, "stroke": "outline", "fill": "ear", "fillOrder": 2}
+      ]
+    },
+    {
+      "key": "legs",
+      "title": "Draw four sturdy legs",
+      "strokes": [
+        {"id": "body-oval", "kind": "ELLIPSE", "cx": 500, "cy": 520, "rx": 200, "ry": 170, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "head-circle", "kind": "CIRCLE", "cx": 500, "cy": 300, "r": 130, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "ear-l", "kind": "ELLIPSE", "cx": 380, "cy": 240, "rx": 55, "ry": 85, "strokeWidth": 7, "stroke": "outline", "fill": "ear", "fillOrder": 2},
+        {"id": "ear-r", "kind": "ELLIPSE", "cx": 620, "cy": 240, "rx": 55, "ry": 85, "strokeWidth": 7, "stroke": "outline", "fill": "ear", "fillOrder": 2},
+        {"id": "leg-fl", "kind": "RECT", "x": 380, "y": 620, "width": 50, "height": 90, "rx": 0, "ry": 0, "strokeWidth": 7, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "leg-fr", "kind": "RECT", "x": 470, "y": 620, "width": 50, "height": 90, "rx": 0, "ry": 0, "strokeWidth": 7, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "leg-bl", "kind": "RECT", "x": 530, "y": 620, "width": 50, "height": 90, "rx": 0, "ry": 0, "strokeWidth": 7, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "leg-br", "kind": "RECT", "x": 620, "y": 620, "width": 50, "height": 90, "rx": 0, "ry": 0, "strokeWidth": 7, "stroke": "outline", "fill": "body", "fillOrder": 1}
+      ]
+    },
+    {
+      "key": "face",
+      "title": "Add a happy face",
+      "strokes": [
+        {"id": "body-oval", "kind": "ELLIPSE", "cx": 500, "cy": 520, "rx": 200, "ry": 170, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "head-circle", "kind": "CIRCLE", "cx": 500, "cy": 300, "r": 130, "strokeWidth": 8, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "ear-l", "kind": "ELLIPSE", "cx": 380, "cy": 240, "rx": 55, "ry": 85, "strokeWidth": 7, "stroke": "outline", "fill": "ear", "fillOrder": 2},
+        {"id": "ear-r", "kind": "ELLIPSE", "cx": 620, "cy": 240, "rx": 55, "ry": 85, "strokeWidth": 7, "stroke": "outline", "fill": "ear", "fillOrder": 2},
+        {"id": "leg-fl", "kind": "RECT", "x": 380, "y": 620, "width": 50, "height": 90, "rx": 0, "ry": 0, "strokeWidth": 7, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "leg-fr", "kind": "RECT", "x": 470, "y": 620, "width": 50, "height": 90, "rx": 0, "ry": 0, "strokeWidth": 7, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "leg-bl", "kind": "RECT", "x": 530, "y": 620, "width": 50, "height": 90, "rx": 0, "ry": 0, "strokeWidth": 7, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "leg-br", "kind": "RECT", "x": 620, "y": 620, "width": 50, "height": 90, "rx": 0, "ry": 0, "strokeWidth": 7, "stroke": "outline", "fill": "body", "fillOrder": 1},
+        {"id": "face", "kind": "PART", "part": "eyes.round.happy", "x": 500, "y": 290, "scale": 1.3, "strokeWidth": 4, "stroke": "outline", "fill": "none", "fillOrder": 10},
+        {"id": "smile", "kind": "PART", "part": "mouth.smile.wide", "x": 500, "y": 330, "scale": 1.2, "strokeWidth": 5, "stroke": "outline", "fill": "none", "fillOrder": 11}
+      ]
+    }
+  ]
+}

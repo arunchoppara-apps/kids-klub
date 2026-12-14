@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="pageActions" sec:authorize="hasAnyRole('ADMIN','CONTENT_MANAGER')">
+  <form th:if="${job.status().name() == 'FAILED'}" th:action="@{/jobs/{id}/retry(id=${job.publicId()})}" method="post" class="d-inline">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <button type="submit" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#confirmRetryModal"
+            onclick="return confirm('Retry this job from the first failed step?');">Retry</button>
+  </form>
+  <form th:if="${job.status().name() == 'RUNNING' or job.status().name() == 'QUEUED' or job.status().name() == 'AWAITING_INPUT'}"
+        th:action="@{/jobs/{id}/cancel(id=${job.publicId()})}" method="post" class="d-inline ms-2">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <button type="submit" class="btn btn-outline-danger"
+            onclick="return confirm('Cancel this job? Running steps stop cooperatively.');">Cancel</button>
+  </form>
+</th:block>
+<th:block layout:fragment="content">
+  <dl class="row">
+    <dt class="col-sm-3">Status</dt>
+    <dd class="col-sm-9"><span id="job-status" th:text="${job.status()}">RUNNING</span></dd>
+    <dt class="col-sm-3">Progress</dt>
+    <dd class="col-sm-9"><span id="job-progress" th:text="${job.progressPercent()} + '%'">0%</span></dd>
+    <dt class="col-sm-3">Current step</dt>
+    <dd class="col-sm-9"><span id="job-current-step" th:text="${job.currentStepType()}">—</span></dd>
+    <dt class="col-sm-3">Project</dt>
+    <dd class="col-sm-9" th:text="${job.projectId()} + ' v' + ${job.projectVersion()}">1</dd>
+    <dt class="col-sm-3" th:if="${job.failureReason()}">Failure</dt>
+    <dd class="col-sm-9 text-danger" th:if="${job.failureReason()}" th:text="${job.failureReason()}"></dd>
+  </dl>
+  <h2 class="h6">Steps</h2>
+  <div class="table-responsive">
+    <table class="table table-sm" id="job-steps-table">
+      <thead>
+      <tr>
+        <th>#</th>
+        <th>Step</th>
+        <th>Status</th>
+        <th>Attempts</th>
+        <th>Duration</th>
+        <th>Detail</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="step : ${job.steps()}">
+        <td th:text="${step.stepOrder()}">1</td>
+        <td th:text="${step.stepType()}">SCRIPT_GENERATION</td>
+        <td class="step-status" th:text="${step.status()}">READY</td>
+        <td th:text="${step.attempt()} + '/' + ${step.maxAttempts()}">0/3</td>
+        <td th:text="${step.durationMs() != null ? step.durationMs() + ' ms' : '—'}">—</td>
+        <td class="small text-muted" th:text="${step.failureReason() != null ? step.failureReason() : step.outputSummary()}"></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+  <meta id="job-progress-url" th:content="@{/jobs/{id}/progress(id=${job.publicId()})}"/>
+  <meta id="job-active" th:content="${job.status().name() == 'QUEUED' or job.status().name() == 'RUNNING' or job.status().name() == 'CANCELLING'}"/>
+</th:block>
+<th:block layout:fragment="scripts">
+  <script type="module" th:src="@{/js/toasts.js}"></script>
+  <script type="module" th:src="@{/js/job-progress.js}"></script>
+</th:block>
+</body>
+</html>

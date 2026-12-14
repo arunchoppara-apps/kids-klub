@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<div th:fragment="videoPlayer(url, poster)" class="ratio ratio-16x9 kk-media">
+  <video controls th:poster="${poster}" th:src="${url}" class="w-100"></video>
+</div>
+<div th:fragment="artworkPreview(svgUrl)" class="kk-artwork-preview">
+  <img th:src="${svgUrl}" alt="Artwork preview" class="img-fluid"/>
+</div>
+</html>

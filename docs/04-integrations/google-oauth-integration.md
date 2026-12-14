@@ -41,13 +41,16 @@ URI.
    - User type **External** (unless you use Google Workspace and only internal accounts manage the channel).
    - App name, support email, logo, **app domain**, privacy policy URL and terms URL (required for verification;
      host them on the brand website).
-   - Scopes: `https://www.googleapis.com/auth/youtube.upload`, `https://www.googleapis.com/auth/youtube.readonly`,
-     `https://www.googleapis.com/auth/yt-analytics.readonly`. Add `youtube.force-ssl` only if updating or deleting
-     video metadata later becomes necessary.
+   - Scopes (ADR-023): `https://www.googleapis.com/auth/youtube.upload`,
+     `https://www.googleapis.com/auth/youtube.force-ssl` (needed for `videos.update` reschedules and playlists; it
+     also covers reads) and `https://www.googleapis.com/auth/yt-analytics.readonly`.
    - Test users: add the channel owner's account while in Testing.
-4. **Publishing status:** in *Testing*, refresh tokens for external apps **expire after 7 days**. Move to *In
-   production* before go-live. YouTube scopes are *sensitive* and require **Google verification** (allow several
-   weeks).
+4. **Publishing status:** in *Testing*, refresh tokens for external apps **expire after 7 days**.
+   - Switch to *In production* as soon as end-to-end testing begins (ADR-023).
+   - An unverified production app shows an "unverified app" warning and is limited to 100 users. That is acceptable
+     when only the channel owner connects.
+   - YouTube scopes are *sensitive*. Pursue **Google verification** (allow several weeks), but keep it off the
+     critical path, and verify the current policy at the time.
 
 ## 5. API setup: OAuth client
 **Credentials → Create credentials → OAuth client ID → Web application**:
@@ -84,7 +87,7 @@ kidsklub:
       redirect-uri: ${KIDSKLUB_PUBLIC_BASE_URL}/oauth2/callback/google
       scopes:
         - https://www.googleapis.com/auth/youtube.upload
-        - https://www.googleapis.com/auth/youtube.readonly
+        - https://www.googleapis.com/auth/youtube.force-ssl
         - https://www.googleapis.com/auth/yt-analytics.readonly
 ```
 
@@ -96,21 +99,22 @@ public class AesGcmEncryptor {
     private final EncryptionKeyRing keys;              // from KIDSKLUB_ENCRYPTION_KEYS / ACTIVE_KEY
     private final SecureRandom random = new SecureRandom();
 
-    public EncryptedValue encrypt(String plaintext) {
+    /** @param aad binds ciphertext to its row/column, e.g. "oauth_credential:{channelPublicId}:refresh_token" (ADR-025) */
+    public String encrypt(String plaintext, String aad) {
         var key = keys.active();
         byte[] iv = new byte[IV_LEN]; random.nextBytes(iv);
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.ENCRYPT_MODE, key.secretKey(), new GCMParameterSpec(TAG_BITS, iv));
-        c.updateAAD(key.id().getBytes(UTF_8));
-        byte[] ct = c.doFinal(plaintext.getBytes(UTF_8));
-        return new EncryptedValue(key.id(), Base64.getEncoder().encodeToString(concat(iv, ct)));
+        c.updateAAD(aad.getBytes(UTF_8));
+        byte[] ct = c.doFinal(plaintext.getBytes(UTF_8));          // ct includes the 16-byte tag
+        return "v1:" + key.id() + ":" + Base64.getEncoder().encodeToString(concat(iv, ct));
     }
-    public String decrypt(EncryptedValue v) { /* lookup key by v.keyId(), split iv|ct, verify tag */ }
+    public String decrypt(String value, String aad) { /* parse v1:{kid}:{b64}, look up key by kid, split iv|ct, verify tag with aad */ }
 }
 ```
 Key generation: `openssl rand -base64 32`. Env format:
 `KIDSKLUB_ENCRYPTION_KEYS=k2026a:BASE64KEY`, `KIDSKLUB_ENCRYPTION_ACTIVE_KEY=k2026a`.
-Rotation: add the new key, switch the active key, then run `ReEncryptCredentialsJob` (ADMIN action), and remove the
+Rotation: add the new key, switch the active key, then run `TokenReEncryptionJob` (ADMIN action), and remove the
 old key after verification.
 
 The Google client's `Credential` objects are built in memory from decrypted values for each call and are never
@@ -125,7 +129,7 @@ Content-Type: application/x-www-form-urlencoded
 code=4/0Ab...&client_id=...apps.googleusercontent.com&client_secret=***&redirect_uri=https%3A%2F%2Fstudio.example.com%2Foauth2%2Fcallback%2Fgoogle&grant_type=authorization_code
 ```
 ```json
-{"access_token":"ya29.a0...","expires_in":3599,"refresh_token":"1//0g...","scope":"https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly","token_type":"Bearer"}
+{"access_token":"ya29.a0...","expires_in":3599,"refresh_token":"1//0g...","scope":"https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/yt-analytics.readonly","token_type":"Bearer"}
 ```
 Refresh: `grant_type=refresh_token&refresh_token=...&client_id&client_secret`.
 

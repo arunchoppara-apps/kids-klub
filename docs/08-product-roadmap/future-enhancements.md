@@ -1,5 +1,10 @@
 # Future Enhancements
 
+## Security (Phase 17 backlog)
+- Distributed login rate-limit store (JDBC/Redis) when multiple web nodes run (ADR-019).
+- Optional CAPTCHA on `/login` after N failures if abuse continues despite ADR-030 + MFA.
+- SSO / OIDC for admin login (when operator count grows beyond MVP).
+
 | # | Feature | Release | Architectural readiness in MVP | Work required |
 |---|---|---|---|---|
 | 1 | Multiple YouTube channels | 1.1 | `youtube_channel` table, `channel_id` on projects and schedules, per-channel defaults | Channel switcher UI, per-channel calendars and analytics |

@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<span th:fragment="statusBadge(label, tone)"
+      class="badge nm-badge"
+      th:classappend="${'nm-badge--' + (tone ?: 'secondary')}"
+      th:text="${label}">STATUS</span>
+</html>

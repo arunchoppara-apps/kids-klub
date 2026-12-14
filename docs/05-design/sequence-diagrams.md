@@ -316,8 +316,11 @@ Then `YOUTUBE_THUMBNAIL_UPLOAD` runs, then `YOUTUBE_VERIFY`, and the project mov
 - 401: refresh and retry.
 - `invalid_grant`: REAUTH_REQUIRED.
 - Network failure: resume or restart.
-- A crash after the upload but before the DB update can produce a **duplicate upload risk**. Mitigation: before
-  re-uploading, the step searches recent uploads for the channel by a unique marker in the description (`ref:{projectPublicId}-v{n}`).
+- A crash after the upload but before the DB update can produce a **duplicate upload risk**. The primary
+  mitigation (ADR-022, diagram #19) persists the session URI before the first byte, and on retry the status query
+  returns the completed video. Last resort, only if no session URI was persisted: list the most recent items of the
+  channel's uploads playlist and match the exact title and upload time. There is no marker in the public
+  description.
 
 ## 12. Scheduled publishing
 
@@ -339,9 +342,11 @@ sequenceDiagram
 ```
 **Failures:**
 - Channel needs re-auth: the schedule stays PENDING and an alert is raised. If `slot_at` passes, the schedule becomes
-  FAILED and the operator reschedules.
-- Upload completes after `slot_at`: the job uploads with `privacyStatus=private` and no `publishAt`, and alerts the
-  operator for a manual decision. Late videos are never auto-published.
+  MISSED and the operator reschedules.
+- Upload completes after `slot_at`: the job uploads with `privacyStatus=private` and no `publishAt`, the schedule
+  becomes MISSED, and the operator is alerted for a manual decision. Late videos are never auto-published.
+- `youtube.api-audited=false`: no job is created. The schedule is in manual mode and raises a reminder alert at
+  `upload_at` (ADR-024).
 
 ## 13. Failed job retry
 
@@ -426,3 +431,176 @@ sequenceDiagram
 ```
 **Alternative flows:** gates (AWAITING_INPUT), regeneration from any step, rejection, and a compilation path
 (COMPILATION_ASSEMBLY replaces the per-topic steps).
+
+---
+
+> Diagrams 16–21 were added by the [architecture review](../architecture-review.md) to cover failure-critical
+> flows that had no sequence diagram.
+
+## 16. Lease loss, stale-lease recovery and fenced completion (ADR-021)
+
+```mermaid
+sequenceDiagram
+    participant WA as Worker A (StepExecutor)
+    participant WB as Worker B
+    participant DB as MySQL (video_job_step)
+    participant REC as StaleLeaseRecovery (ShedLock)
+    WA->>DB: claim: UPDATE … SET RUNNING, lease_owner=A, attempt=1 WHERE status='READY' AND version=v
+    loop every lease/3
+        WA->>DB: heartbeat UPDATE … WHERE lease_owner=A AND attempt=1
+    end
+    Note over WA: long GC pause / network loss → heartbeats stop
+    REC->>DB: RUNNING AND lease_expires_at < db_now → READY (attempt stays 1)
+    WB->>DB: claim → RUNNING, lease_owner=B, attempt=2
+    WA->>DB: complete UPDATE … WHERE lease_owner=A AND attempt=1
+    DB-->>WA: 0 rows → LEASE_LOST
+    WA->>WA: cancel handler, kill FFmpeg, discard outputs (no domain rows committed)
+    WB->>DB: tx{ outputs + SUCCEEDED WHERE lease_owner=B AND attempt=2 + promote next step }
+```
+**Failures:**
+- A can't write a heartbeat for ≥ 2/3 of the lease: A aborts on its own, before recovery hands the step out.
+- B and A both uploaded the same deterministic storage key: last-writer-wins on identical content, so it's harmless.
+  The orphan cleanup removes any stray objects.
+
+## 17. OAuth access-token refresh and re-authorisation
+
+```mermaid
+sequenceDiagram
+    participant H as UploadStepHandler
+    participant CS as GoogleCredentialStore
+    participant DB as oauth_credential
+    participant G as Google token endpoint
+    participant AL as AlertService (derived)
+    H->>CS: credentialFor(channelId)
+    CS->>DB: load (encrypted), decrypt with AAD
+    alt expires in < 5 min
+        CS->>CS: lock(channelId)
+        CS->>DB: re-read (another thread may have refreshed)
+        CS->>G: refresh_token grant
+        alt success
+            G-->>CS: access_token, expires_in
+            CS->>DB: save encrypted (optimistic version)
+        else invalid_grant
+            G-->>CS: 400 invalid_grant
+            CS->>DB: channel.connection_status = REAUTH_REQUIRED
+            CS->>AL: (visible via query) + audit CHANNEL_REAUTH_REQUIRED
+            CS-->>H: ChannelReauthRequiredException (non-retryable)
+        end
+    end
+    CS-->>H: Credential (in memory only)
+```
+**Failures:**
+- The token endpoint returns 5xx: a retryable `ExternalServiceException`, and the step backs off.
+- An optimistic lock conflict: re-read and use the other thread's token.
+
+## 18. Artwork candidates, critique and the review gate (ADR-026)
+
+```mermaid
+sequenceDiagram
+    participant AH as ArtworkStepHandler
+    participant CAND as ArtworkCandidateService
+    participant AI as TextGenerationProvider
+    participant V as DrawingPlanValidator
+    participant R as AnimationRenderApi.renderFrame
+    participant CR as ArtworkCritic (optional)
+    participant G as ArtworkReviewGateHandler
+    actor RV as Reviewer
+    AH->>CAND: generate(script stages, style, N=3)
+    loop each candidate
+        CAND->>AI: drawing-plan (strict schema, shape-first)
+        CAND->>V: validate (stage keys exact, bounds, grammar)
+        alt invalid
+            CAND->>AI: re-prompt with findings (≤ 2)
+        end
+        CAND->>R: preview PNG
+        CAND->>CR: score 1–5 + reasons (advisory)
+    end
+    CAND-->>AH: valid candidates ranked (persisted as revisions)
+    AH-->>G: next step
+    G-->>RV: AWAITING_INPUT (gate default ON)
+    RV->>G: pick candidate | regenerate | upload SVG
+    G->>G: step SUCCEEDED → DRAWING_STAGE_GENERATION READY
+```
+**Failures:**
+- No valid candidate after re-prompts: the step FAILED with the findings. The reviewer can regenerate or upload an
+  SVG.
+- The critic is unavailable: ranking falls back to the validation warning count, and production continues.
+
+## 19. Crash-safe resumable upload (ADR-022)
+
+```mermaid
+sequenceDiagram
+    participant H as UploadStepHandler
+    participant YV as youtube_video
+    participant RC as YouTubeResumableUploadClient
+    participant YT as YouTube upload endpoint
+    H->>YV: find (project, version, channel)
+    alt youtube_video_id present
+        H-->>H: SUCCEEDED (skip)
+    else session URI present
+        H->>RC: status(sessionUri)
+        RC->>YT: PUT, Content-Range: bytes */N
+        alt 200/201
+            YT-->>RC: Video{id}
+            RC-->>H: completed → save id (no duplicate)
+        else 308 Range: 0-k
+            RC->>YT: PUT chunks from k+1
+        else 404/410
+            RC-->>H: expired → new session
+        end
+    else no session
+        H->>RC: initiate(metadata)
+        RC->>YT: POST uploadType=resumable
+        YT-->>RC: Location: sessionUri
+        RC->>YV: persist encrypted sessionUri BEFORE first byte
+        loop chunks (8 MiB)
+            RC->>YT: PUT chunk
+            YT-->>RC: 308
+            RC->>YV: bytes_uploaded
+        end
+        YT-->>RC: 200 Video{id}
+        RC->>YV: youtube_video_id, UPLOADED
+    end
+```
+
+## 20. Manual-upload export fallback (ADR-024)
+
+```mermaid
+sequenceDiagram
+    actor OP as Operator
+    participant UI as Web UI
+    participant MX as ManualUploadExportService
+    participant ST as StorageService
+    participant YS as YouTube Studio (manual)
+    participant YT as YouTube Data API
+    OP->>UI: Download upload package (APPROVED project)
+    UI->>MX: export(projectId)
+    MX->>MX: assert APPROVED + publishable + metadata frozen
+    MX->>ST: stream final.mp4 + thumbnail
+    MX-->>OP: ZIP (video.mp4, thumbnail.jpg, metadata.txt)
+    OP->>YS: upload manually, set made-for-kids, paste metadata
+    OP->>UI: Link video (URL or id)
+    UI->>MX: link(projectId, videoId)
+    MX->>YT: videos.list(id) (optional verify, 1 unit)
+    MX->>MX: youtube_video(publish_state=MANUAL), project PUBLISHED, audit
+```
+
+## 21. Job cancellation while a render is running
+
+```mermaid
+sequenceDiagram
+    actor CM as Content Manager
+    participant JA as JobApi
+    participant DB as video_job / steps
+    participant EX as StepExecutor (worker)
+    participant FF as FFmpeg process
+    CM->>JA: cancel(jobId)
+    JA->>DB: cancel_requested=true, job CANCELLING, PENDING/READY steps → CANCELLED
+    EX->>DB: heartbeat (fenced) reads cancel_requested
+    EX->>EX: ctx.isCancelled() = true
+    EX->>FF: destroy() → destroyForcibly() after 10 s
+    EX->>DB: step CANCELLED (fenced), job CANCELLED, active_project_guard = NULL
+    EX->>EX: delete scratch dir
+```
+**Failures:** the worker dies during cancellation. Recovery finds the expired lease with `cancel_requested=true` and
+sets CANCELLED instead of READY.

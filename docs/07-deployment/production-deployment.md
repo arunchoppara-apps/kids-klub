@@ -108,7 +108,7 @@ User=kidsklub
 Group=kidsklub
 EnvironmentFile=/etc/kidsklub/kidsklub.env
 WorkingDirectory=/opt/kidsklub
-ExecStart=/usr/bin/java -Xms512m -Xmx1536m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError \
+ExecStart=/usr/bin/java -Xms512m -Xmx1g -XX:MaxMetaspaceSize=256m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError \
   -Duser.timezone=UTC -Djava.awt.headless=true -Dfile.encoding=UTF-8 \
   -jar /opt/kidsklub/app/current.jar
 SuccessExitStatus=143
@@ -125,6 +125,20 @@ ReadWritePaths=/var/lib/kidsklub /var/log/kidsklub
 [Install]
 WantedBy=multi-user.target
 ```
+**Memory budget on the 4 GB web droplet (architecture review):**
+
+| Component | Budget |
+|---|---|
+| JVM heap | 1 GB |
+| JVM non-heap (metaspace, threads, code cache) | about 0.4 GB |
+| MySQL (`innodb_buffer_pool_size=768M` plus per-connection buffers) | about 1.1 GB |
+| Apache | about 0.2 GB |
+| OS and page cache | about 0.5 GB |
+
+That totals about 3.2 GB, roughly 80 %. The earlier `-Xmx1536m` with a 1 GB buffer pool exceeded the 85 % rule.
+Either set `innodb_buffer_pool_size = 768M` on this droplet, or upgrade the droplet to 8 GB, or move to Managed MySQL.
+Also add a 2 GB swap file as an OOM safety net (`vm.swappiness=10`).
+
 `kidsklub-worker.service` is the same, except:
 - `Description=Kids Klub Studio (worker)`;
 - `-Xms1g -Xmx3g`;
@@ -241,7 +255,11 @@ pre-deploy backup first (see [migration-strategy.md §4](../03-database/migratio
 - [ ] HTTPS only; HSTS; secure, HttpOnly, SameSite=Lax cookies; CSRF enabled
 - [ ] CSP header active; no inline scripts
 - [ ] Error pages show no stack traces (`server.error.include-stacktrace=never`, `include-message=never`)
-- [ ] Rate limiting active on login and generation endpoints
+- [ ] Login brute-force controls active (ADR-030): per-IP cap, account lockout, generic login errors; verify with test
+      attempts and audit `LOGIN_FAILURE` / `LOGIN_LOCKOUT`
+- [ ] Every ADMIN has TOTP MFA enrolled; prod blocks ADMIN use without MFA (FR-SEC-08)
+- [ ] Optional: `/login` restricted by source IP at Apache (`Require ip`) or `KIDSKLUB_SECURITY_LOGIN_ALLOWED_CIDRS`
+- [ ] Rate limiting active on generation and OAuth endpoints (ADR-019)
 - [ ] File upload limits configured (Spring multipart + Apache `LimitRequestBody`)
 
 **Secrets**

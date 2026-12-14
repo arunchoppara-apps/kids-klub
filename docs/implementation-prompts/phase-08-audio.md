@@ -43,9 +43,11 @@ Phases 5 and 7.
    - placeholder seed: a generated soft "pad" music track via FFmpeg `lavfi` (`sine` + `aecho`), clearly labelled
      `PLACEHOLDER – replace with licensed music`, licence type `OWN`.
 6. `AudioMixService.mix(project, version, timeline)`:
-   - build the narration track (place each scene's narration at `sceneStart + narrationLeadMs`, using `adelay` and
-     `amix`, or concat with generated silences of the exact lengths; choose the more robust approach, and test the
-     sample-exact alignment);
+   - build the narration track against the **full programme timeline** (ADR-028: template intro, scenes and outro,
+     with transitions as overlaps). Place each scene's narration at the absolute `sceneStart + narrationLeadMs`.
+     Prefer concatenation with generated silences of exact sample lengths over `adelay`/`amix` (it's more
+     deterministic), and test the sample-exact alignment;
+   - the intro jingle and the outro music are placed from the same timeline;
    - choose music: the template mood, active, licence not expired, least-recently-used in the category (variety);
    - loop or trim to the timeline duration with a fade in and out;
    - duck with `sidechaincompress`;

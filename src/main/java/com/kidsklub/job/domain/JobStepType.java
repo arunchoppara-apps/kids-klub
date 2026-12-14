@@ -1,0 +1,16 @@
+package com.kidsklub.job.domain;
+
+public enum JobStepType {
+    SCRIPT_GENERATION,
+    SCRIPT_REVIEW_GATE,
+    DRAWING_PLAN,
+    ARTWORK_GENERATION,
+    ARTWORK_REVIEW_GATE,
+    NARRATION,
+    SCENE_RENDER,
+    MIX_AUDIO,
+    ASSEMBLE_VIDEO,
+    QUALITY_VALIDATION,
+    PUBLISH_PREPARE,
+    YOUTUBE_UPLOAD
+}

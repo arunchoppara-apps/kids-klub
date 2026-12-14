@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="content">
+  <form th:action="${editing} ? @{/categories/{id}(id=${publicId})} : @{/categories}" method="post"
+        th:object="${categoryForm}" class="nm-card card">
+    <div class="card-body vstack gap-3">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+      <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger" th:errors="*"></div>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="name">Name</label>
+          <input id="name" class="form-control" th:field="*{name}"/>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="slug">Slug</label>
+          <input id="slug" class="form-control" th:field="*{slug}" placeholder="auto from name"/>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="parent">Parent</label>
+          <select id="parent" class="form-select" th:field="*{parentPublicId}">
+            <option value="">— Top level —</option>
+            <option th:each="p : ${parentOptions}" th:value="${p.publicId()}"
+                    th:text="${#strings.repeat('— ', p.depth()) + p.name()}"></option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="contentType">Content type</label>
+          <select id="contentType" class="form-select" th:field="*{contentType}">
+            <option th:each="ct : ${contentTypes}" th:value="${ct}" th:text="${ct}"></option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="displayOrder">Display order</label>
+          <input id="displayOrder" type="number" class="form-control" th:field="*{displayOrder}"/>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="description">Description</label>
+          <textarea id="description" class="form-control" rows="2" th:field="*{description}"></textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="promptGuidance">Prompt guidance</label>
+          <textarea id="promptGuidance" class="form-control" rows="3" th:field="*{promptGuidance}"></textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="icon">Icon</label>
+          <input id="icon" class="form-control" th:field="*{icon}"/>
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" th:field="*{active}"/>
+            <label class="form-check-label">Active</label>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" th:href="@{/categories}">Cancel</a>
+      </div>
+    </div>
+  </form>
+</th:block>
+</body>
+</html>

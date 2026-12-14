@@ -1,0 +1,94 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["canvas", "style", "background", "palette", "stages"],
+  "properties": {
+    "canvas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "const": 1000 },
+        "height": { "type": "integer", "const": 1000 }
+      }
+    },
+    "style": { "type": "string", "enum": ["SIMPLE_CARTOON"] },
+    "background": { "type": "string" },
+    "palette": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "hex"],
+        "properties": {
+          "id": { "type": "string" },
+          "hex": { "type": "string" }
+        }
+      }
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "title", "strokes"],
+        "properties": {
+          "key": { "type": "string" },
+          "title": { "type": "string" },
+          "strokes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "strokeWidth",
+                "stroke",
+                "fill",
+                "fillOrder",
+                "d",
+                "cx",
+                "cy",
+                "r",
+                "rx",
+                "ry",
+                "x",
+                "y",
+                "width",
+                "height",
+                "points",
+                "part",
+                "scale"
+              ],
+              "properties": {
+                "id": { "type": "string" },
+                "kind": {
+                  "type": "string",
+                  "enum": ["PATH", "CIRCLE", "ELLIPSE", "RECT", "POLYGON", "PART"]
+                },
+                "strokeWidth": { "type": "number" },
+                "stroke": { "type": "string" },
+                "fill": { "type": "string" },
+                "fillOrder": { "type": "integer" },
+                "d": { "type": "string" },
+                "cx": { "type": "number" },
+                "cy": { "type": "number" },
+                "r": { "type": "number" },
+                "rx": { "type": "number" },
+                "ry": { "type": "number" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "width": { "type": "number" },
+                "height": { "type": "number" },
+                "points": { "type": "string" },
+                "part": { "type": "string" },
+                "scale": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

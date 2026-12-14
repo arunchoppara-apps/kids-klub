@@ -64,7 +64,8 @@ Allowed `kind` values: `PATH` (commands `M L C Q Z` only, absolute or relative, 
 | Schema-valid | — | error |
 | Coordinates within canvas (±2 % tolerance) | 0..1000 | error |
 | Stroke count | 5–120 (Short: ≤ 60) | error |
-| Stage count | Script stage count ±1 | error |
+| Stage keys | Exactly the script's stage keys, in the same order (ADR-026). A mismatch triggers a re-prompt | error |
+| Free `PATH` complexity | ≤ 6 segments per path; prefer primitives and parts | error (over 10) / warning (7–10) |
 | Path grammar and command whitelist | `MLCQZ` | error |
 | Fill references a palette id, and the shape is closed (Z, or a closed primitive) | — | error |
 | Stroke length | ≥ 15 units (else merged or dropped) | warning |
@@ -96,6 +97,11 @@ match `N_s`.
 SHOWCASE scene: the final coloured artwork is held with a gentle zoom (1.0 → 1.05) and a sparkle overlay, for
 `max(N_s, 2 s)`.
 INTRO/OUTRO: come from the template (fixed durations).
+
+**Programme timeline (ADR-028, architecture review):** the builder outputs one absolute timeline:
+`[template intro] → script scenes → [template outro]`. Each transition of duration `t` is an **overlap**: the next
+segment starts `t` earlier, and the programme is shorter by `t`. The audio mixer and the composer both read absolute
+offsets from this single timeline. Tests assert that the mix duration equals the composed duration within 1 frame.
 
 The output `Timeline` contains, per scene: `startFrame`, `endFrame`, and segments `{type, strokeId|fillId, f0, f1}`.
 The audio mixer uses the same scene start times to place narration clips, which keeps audio and video in sync by

@@ -2,8 +2,8 @@
 
 This is the implementation-ready blueprint for the AI-powered kids drawing and colouring video platform. Start here.
 
-**Current status:** Phase 0 (architecture and documentation) is complete. No application code exists yet. The
-live tracker is [06-implementation/phase-status.md](06-implementation/phase-status.md).
+**Current status:** Phase **1** (project setup) is complete. **Next:** Phase **1B** artwork go/no-go spike; Phase 2+
+requires a GO. Tracker: [06-implementation/phase-status.md](06-implementation/phase-status.md).
 
 ## How to read these docs
 
@@ -11,8 +11,10 @@ live tracker is [06-implementation/phase-status.md](06-implementation/phase-stat
 |---|---|
 | Understand the product | [product-vision](01-requirements/product-vision.md), [scope-and-exclusions](01-requirements/scope-and-exclusions.md) |
 | Know what to build | [functional](01-requirements/functional-requirements.md) and [non-functional](01-requirements/non-functional-requirements.md) requirements, [acceptance-criteria](01-requirements/acceptance-criteria.md) |
+| See the architecture review, its corrections and readiness | [architecture-review](architecture-review.md) |
 | See the risks, gaps and assumptions | [risks-and-open-questions](01-requirements/risks-and-open-questions.md) |
-| Understand the architecture | [high-level-design](02-architecture/high-level-design.md), then [architecture-decisions](02-architecture/architecture-decisions.md) (ADR-001…020), then [low-level-design](02-architecture/low-level-design.md) |
+| Understand the architecture | [high-level-design](02-architecture/high-level-design.md), then [architecture-decisions](02-architecture/architecture-decisions.md) (ADR-001…031), then [low-level-design](02-architecture/low-level-design.md) |
+| Admin UI / Nimbus theme | [nimbus-theme-integration](05-design/nimbus-theme-integration.md), [ui-ux-design](05-design/ui-ux-design.md) |
 | See the diagrams | [02-architecture/diagrams](02-architecture/diagrams/README.md), [er-diagram](03-database/er-diagram.md), [sequence-diagrams](05-design/sequence-diagrams.md), [class-diagrams](05-design/class-diagrams.md) |
 | Work on the database | [database-design](03-database/database-design.md), [schema-ddl](03-database/schema-ddl.md), [migration-strategy](03-database/migration-strategy.md) |
 | Integrate an external service | [04-integrations](04-integrations/) (OpenAI, images, TTS, FFmpeg, Google OAuth, YouTube, DigitalOcean Spaces) |
@@ -33,7 +35,8 @@ docs/
 ├── 06-implementation/      roadmap, phase status tracker, coding standards, testing, decision log
 ├── 07-deployment/          local/dev/prod setup, environment config, backups, monitoring, troubleshooting
 ├── 08-product-roadmap/     branding & domains, current release, future enhancements, scalability, monetisation
-└── implementation-prompts/ one Cursor prompt per phase (phase-00 … phase-17)
+├── implementation-prompts/ one Cursor prompt per phase (phase-00 … phase-17, plus 01b and the 16A/16B split)
+└── architecture-review.md  independent review: findings, corrections, ADR-021…030, readiness
 ```
 
 ## How to execute a phase

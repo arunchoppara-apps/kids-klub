@@ -11,7 +11,7 @@ designs, diagrams, phase plan and per-phase prompts, without writing application
 In: all `docs/**`. Out: `src/**`, `pom.xml`.
 
 ## 3. Prerequisites
-The master project prompt (product requirements).
+The [master project prompt](0-master-prompt.md) (product requirements).
 
 ## 4. Dependencies
 None.

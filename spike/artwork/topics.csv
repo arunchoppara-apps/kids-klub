@@ -1,0 +1,21 @@
+id,category,title,difficulty,stage_keys
+elephant,animal,Cute cartoon elephant,easy,body|head|ears|legs|face
+cat,animal,Simple sitting cat,easy,body|head|ears|tail|face
+owl,animal,Round cartoon owl,medium,body|wings|eyes|beak|feet
+fish,animal,Friendly fish,easy,body|fin|tail|eye|mouth
+turtle,animal,Cute turtle,medium,shell|head|legs|face
+bunny,animal,Cartoon bunny,easy,body|head|ears|feet|face
+apple,food,Cartoon apple,easy,body|leaf|stem|shine
+strawberry,food,Strawberry,easy,body|seeds|leaf|shine
+ice-cream,food,Ice cream cone,easy,cone|scoop|face|sprinkles
+car,vehicle,Cartoon car,easy,body|wheels|windows|details
+rocket,vehicle,Simple rocket,medium,body|window|fins|flame
+sailboat,vehicle,Sailboat,easy,hull|sail|mast|flag
+flower,nature,Cartoon flower,easy,stem|petals|leaf|face
+tree,nature,Simple tree,easy,trunk|leaves|apples
+sun-clouds,nature,Sun with clouds,easy,sun|cloud-left|cloud-right|rays
+house,object,Cartoon house,easy,body|roof|door|windows
+cupcake,object,Cute cupcake,easy,cup|frosting|cherry|face
+umbrella,object,Umbrella,easy,canopy|handle|raindrops
+unicorn,hard,Cute unicorn,hard,body|head|horn|mane|legs|face
+dinosaur,hard,Friendly dinosaur,hard,body|head|tail|legs|spikes|face

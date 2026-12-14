@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}"
+      lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="content">
+  <div class="row g-3">
+    <div class="col-12 col-md-6 col-xl-4"
+         th:replace="~{nimbus/components/stat-card :: statCard('Topics', ${dashboard.topicStats().totalTopics()}, null, 'lightbulb', 'primary')}"></div>
+    <div class="col-12 col-md-6 col-xl-4"
+         th:replace="~{nimbus/components/stat-card :: statCard('Active categories', ${dashboard.activeCategoryCount()}, null, 'diagram-3', 'success')}"></div>
+    <div class="col-12 col-md-6 col-xl-4"
+         th:replace="~{nimbus/components/stat-card :: statCard('Jobs running', ${dashboard.activeJobs()}, null, 'cpu', 'info')}"></div>
+    <div class="col-12 col-md-6 col-xl-4 nm-opacity-50" title="Coming in Phase 11"
+         th:replace="~{nimbus/components/stat-card :: statCard('Pending approvals', '—', null, 'check2-circle', 'warning')}"></div>
+    <div class="col-12 col-md-6 col-xl-4 nm-opacity-50" title="Coming in Phase 14"
+         th:replace="~{nimbus/components/stat-card :: statCard('Scheduled uploads', '—', null, 'calendar-event', 'primary')}"></div>
+    <div class="col-12 col-md-6 col-xl-4 nm-opacity-50" title="Coming in Phase 13"
+         th:replace="~{nimbus/components/stat-card :: statCard('Published this month', '—', null, 'youtube', 'success')}"></div>
+    <div class="col-12 col-md-6 col-xl-4 nm-opacity-50" title="Coming in Phase 5"
+         th:replace="~{nimbus/components/stat-card :: statCard('AI spend (MTD)', '—', null, 'graph-up', 'info')}"></div>
+  </div>
+  <div class="row g-3 mt-2">
+    <div class="col-12 col-xl-8">
+      <h2 class="h6">Topics by status</h2>
+      <ul class="list-group">
+        <li class="list-group-item d-flex justify-content-between"
+            th:each="entry : ${dashboard.topicStats().countByStatus()}">
+          <span th:text="${entry.key}">IDEA</span>
+          <span th:text="${entry.value}">0</span>
+        </li>
+      </ul>
+    </div>
+    <div class="col-12 col-xl-4">
+      <h2 class="h6">Recent activity</h2>
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item px-0 small" th:each="event : ${dashboard.recentActivity()}">
+          <span class="text-muted" th:text="${event.occurredAt()}">when</span><br/>
+          <span th:text="${event.summary()}">summary</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+  <p class="text-muted small mt-4">
+    <span th:text="${brandName}">Kids Klub</span>
+    · <span th:text="${environmentLabel}">TEST</span>
+  </p>
+</th:block>
+<th:block layout:fragment="scripts">
+  <script type="module" th:src="@{/js/toasts.js}"></script>
+</th:block>
+</body>
+</html>

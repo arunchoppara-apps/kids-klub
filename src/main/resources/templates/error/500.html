@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/blank}" lang="en">
+<body>
+<th:block layout:fragment="content">
+  <h1 class="h3" th:text="${pageTitle}">Something went wrong</h1>
+  <p class="text-muted" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+  <p class="text-muted">Reference: <span th:text="${errorReference}">id</span></p>
+  <a class="btn btn-primary" th:href="@{/}">Back to dashboard</a>
+</th:block>
+</body>
+</html>

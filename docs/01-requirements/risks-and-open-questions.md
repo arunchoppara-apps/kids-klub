@@ -37,10 +37,10 @@ This is the Phase 0 analysis of the master prompt. Decisions taken here are reco
 
 | ID | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|---|
-| R1 | **LLM-generated vector plans look crude or anatomically wrong** | High | High | Constrained JSON primitive schema; canonical 1000×1000 canvas; style guide in prompt; validation (bounds, overlap, path count); render preview; artwork review gate; regeneration; curated **part library** (eyes, smiles, leaves) the plan can reference; manual SVG upload fallback |
+| R1 | **LLM-generated vector plans look crude or anatomically wrong** | High | High | **Phase 1B go/no-go spike** (harness + assets in `spike/artwork/`; live GO pending — [artwork-spike-report.md](../06-implementation/artwork-spike-report.md)) and ADR-026 (shape-first grammar, best-of-3 candidates, advisory vision critic, artwork gate default ON); constrained JSON primitive schema; canonical 1000×1000 canvas; style guide in prompt; validation (bounds, path count); render preview; artwork review gate; regeneration; curated **part library**; manual SVG upload fallback if NO-GO |
 | R2 | Stroke order of plans feels unnatural | Medium | Medium | Stage ordering rules (big shapes → details → features); prompt few-shot examples; manual reorder UI (Phase 17) |
-| R3 | **YouTube API project audit**: uploads from unaudited API projects created after 28 Jul 2020 are locked to private | High | High | Start the YouTube API Services audit early (Phase 12); design works in private mode; document manual "make public" fallback |
-| R4 | Google OAuth app in "Testing" status: refresh tokens expire after 7 days | High | Medium | Publish consent screen to "In production"; `youtube.upload` is a sensitive scope that needs verification; detect `invalid_grant` → `REAUTH_REQUIRED` |
+| R3 | **YouTube API project audit**: uploads from unaudited API projects created after 28 Jul 2020 are locked to private | High | High | Submit the audit after the Phase 13 dry-run (it needs a working demo); `youtube.api-audited` flag; **manual-upload export** for public releases until approved (ADR-024). Don't rely on switching locked videos to public in Studio |
+| R4 | Google OAuth app in "Testing" status: refresh tokens expire after 7 days | High | Medium | Consent screen *In production* before Phase 12 (unverified is acceptable for the owner only, ADR-023); verification in parallel; detect `invalid_grant` → `REAUTH_REQUIRED` |
 | R5 | YouTube upload quota (default 10,000 units/day; `videos.insert` is expensive, historically 1,600 units) | Medium | Medium | Quota ledger table; schedule uploads within budget; request quota increase |
 | R6 | **YouTube monetisation "inauthentic/mass-produced content" policy** | High | High | Variety tracking, originality rules, human review, educational objectives, no template spam; cap daily output; distinct artwork per topic |
 | R7 | COPPA / Made-for-Kids mis-designation | Low | Very high | Always set `selfDeclaredMadeForKids` explicitly from channel/template; QC mandatory check |
@@ -55,6 +55,14 @@ This is the Phase 0 analysis of the master prompt. Decisions taken here are reco
 | R16 | Model deprecations | High | Low | Model names in config/DB per capability; contract tests; provider abstraction |
 | R17 | Secrets leakage in logs | Low | High | Log masking converter; never log request headers; canary secret test |
 | R18 | Single-developer bandwidth | High | Medium | Phased delivery; mock providers; strict scope; MVP cut line |
+| R19 | *(review)* Duplicate step execution after lease expiry (GC pause, DB blip, clock skew) | Medium | High | Fenced completion on (`lease_owner`, `attempt`); DB-time leases; self-abort on heartbeat loss; idempotent outputs (ADR-021) |
+| R20 | *(review)* Duplicate YouTube upload after a crash post-completion | Medium | High | Own resumable client; session URI persisted before the first byte; status query detects completion (ADR-022) |
+| R21 | *(review)* Published metadata differs from what was approved | Medium | Medium | Frozen `publish_metadata` snapshot on approval (ADR-027) |
+| R22 | *(review)* Web droplet memory pressure (JVM + MySQL + Apache on 4 GB) | Medium | Medium | `-Xmx1g`, buffer pool 768M, swap, or an 8 GB droplet or Managed MySQL |
+| R23 | *(review)* Loss of the encryption key ring makes restored OAuth tokens useless | Low | Medium | Store the key ring offline, separately from DB backups; re-connecting the channel is the recovery path |
+| R24 | *(review)* Phase prompts drift from the LLD/DDL during implementation | Medium | Medium | Rule: LLD/DDL names are authoritative; every phase reads `architecture-review.md`; docs are updated in the same PR |
+| R25 | *(login hardening)* Credential stuffing / phishing with a **valid** password bypasses lockout | Medium | High | Dual lockout (per IP and per username), strong passwords, audit; **TOTP MFA for ADMIN** before go-live (FR-SEC-08, ADR-030); optional login IP allowlist (FR-SEC-09) |
+| R26 | *(login hardening)* Distributed password spray (many IPs, one account) | Medium | Medium | Username-global failure threshold sets `locked_until`; per-IP cap limits volume (ADR-030) |
 
 ## 4. Open questions for the product owner
 1. Confirm the public brand name (see branding doc) and whether the channel already exists.

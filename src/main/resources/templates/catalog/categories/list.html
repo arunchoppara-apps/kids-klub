@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="pageActions">
+  <a class="btn btn-primary" th:href="@{/categories/new}">New category</a>
+</th:block>
+<th:block layout:fragment="content">
+  <div th:replace="~{catalog/categories/_tree :: tree(${tree}, 0)}"></div>
+</th:block>
+<th:block layout:fragment="scripts">
+  <script type="module" th:src="@{/js/toasts.js}"></script>
+  <script type="module" th:src="@{/js/confirm.js}"></script>
+</th:block>
+</body>
+</html>

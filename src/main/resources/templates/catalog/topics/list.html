@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="pageActions" sec:authorize="hasAnyRole('ADMIN','CONTENT_MANAGER')">
+  <a class="btn btn-outline-secondary me-2" th:href="@{/topics/import}">Import CSV</a>
+  <a class="btn btn-primary" th:href="@{/topics/new}">New topic</a>
+</th:block>
+<th:block layout:fragment="content">
+  <form class="row g-2 mb-3" method="get" th:action="@{/topics}">
+    <div class="col-md-3">
+      <select class="form-select" name="category">
+        <option value="">All categories</option>
+        <option th:each="cat : ${categoryTree}" th:value="${cat.publicId()}"
+                th:selected="${filterCategory != null and filterCategory.equals(cat.publicId())}"
+                th:text="${cat.name()}"></option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" name="status">
+        <option value="">Any status</option>
+        <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}"
+                th:selected="${filterStatus == s}"></option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" name="difficulty">
+        <option value="">Any difficulty</option>
+        <option th:each="d : ${difficulties}" th:value="${d}" th:text="${d}"
+                th:selected="${filterDifficulty == d}"></option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" name="ageGroup">
+        <option value="">Any age</option>
+        <option th:each="a : ${ageGroups}" th:value="${a}" th:text="${a}"
+                th:selected="${filterAgeGroup == a}"></option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <input class="form-control" name="q" th:value="${filterQ}" placeholder="Title prefix…"/>
+    </div>
+    <div class="col-md-1">
+      <button class="btn btn-primary w-100" type="submit">Filter</button>
+    </div>
+  </form>
+  <table class="table nm-table">
+    <thead>
+    <tr>
+      <th>Title</th>
+      <th>Category</th>
+      <th>Status</th>
+      <th>Difficulty</th>
+      <th>Age</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="t : ${topics.content}">
+      <td><a th:href="@{/topics/{id}(id=${t.publicId()})}" th:text="${t.title()}">title</a></td>
+      <td th:text="${t.categoryName()}">cat</td>
+      <td>
+        <span th:replace="~{fragments/status-badge :: statusBadge(${t.status()}, 'secondary')}"></span>
+      </td>
+      <td th:text="${t.difficulty()}">EASY</td>
+      <td th:text="${t.ageGroup()}">AGE</td>
+    </tr>
+    </tbody>
+  </table>
+  <nav th:if="${topics.totalPages > 1}">
+    <ul class="pagination">
+      <li class="page-item" th:classappend="${topics.first} ? 'disabled'">
+        <a class="page-link" th:href="@{/topics(page=${topics.number - 1}, category=${filterCategory}, status=${filterStatus}, difficulty=${filterDifficulty}, ageGroup=${filterAgeGroup}, q=${filterQ})}">Prev</a>
+      </li>
+      <li class="page-item disabled">
+        <span class="page-link" th:text="${topics.number + 1} + ' / ' + ${topics.totalPages}">1</span>
+      </li>
+      <li class="page-item" th:classappend="${topics.last} ? 'disabled'">
+        <a class="page-link" th:href="@{/topics(page=${topics.number + 1}, category=${filterCategory}, status=${filterStatus}, difficulty=${filterDifficulty}, ageGroup=${filterAgeGroup}, q=${filterQ})}">Next</a>
+      </li>
+    </ul>
+  </nav>
+</th:block>
+</body>
+</html>

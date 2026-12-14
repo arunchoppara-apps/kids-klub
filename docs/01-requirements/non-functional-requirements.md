@@ -11,6 +11,7 @@
 | NFR-07 | Availability | Single-region; target 99.5 % monthly for admin UI. Video production can tolerate hours of downtime | Uptime monitor |
 | NFR-08 | Security | OWASP ASVS L2-aligned controls (see [security checklist](../07-deployment/production-deployment.md#13-production-security-checklist)) | Security tests, checklist |
 | NFR-09 | Security | OAuth tokens encrypted at rest (AES-256-GCM); secrets only in env/secret files | Code review, test |
+| NFR-09a | Security | Admin passwords: bcrypt cost 12; minimum length 12; lockout limits online guessing; MFA for ADMIN in prod (FR-SEC-08) | Phase 3 + 16B tests |
 | NFR-10 | Privacy | No personal data of children collected or stored; admin user PII minimal (name, email) | Review |
 | NFR-11 | Compliance | Every upload sets `selfDeclaredMadeForKids` explicitly; AI voice disclosure included | QC check |
 | NFR-12 | Maintainability | Modular monolith; module boundaries enforced by ArchUnit tests; classes ≤ ~300 lines guideline | CI |

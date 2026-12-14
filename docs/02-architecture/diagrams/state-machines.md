@@ -27,6 +27,8 @@ stateDiagram-v2
     PUBLISHING --> PUBLISHED: upload verified (public or scheduled on YouTube)
     PUBLISHING --> PUBLISH_FAILED: upload failed (max retries)
     PUBLISH_FAILED --> PUBLISHING: retry
+    APPROVED --> PENDING_APPROVAL: frozen metadata edited (re-approval, ADR-027)
+    APPROVED --> PUBLISHED: manual upload linked (ADR-024)
     PUBLISHED --> ARCHIVED
     REJECTED --> ARCHIVED
     DRAFT --> ARCHIVED
@@ -34,6 +36,12 @@ stateDiagram-v2
 
 Note: `PUBLISHED` means "accepted by YouTube with final privacy/publishAt set". `youtube_video.publish_state`
 tracks `SCHEDULED_ON_YOUTUBE` vs `LIVE`.
+
+**Concurrency rule (architecture review):** production and publish jobs use separate guard families
+(`project_id` / `-project_id`). So `ProjectStatusMachine` must **reject regeneration or new production while the
+project is SCHEDULED or PUBLISHING**. Unschedule or wait for the publish to finish first. Otherwise a regeneration
+could change `current_version` while the approved version is being uploaded. Uploads always use `approved_version`,
+never `current_version`.
 
 ## 2. VideoJob
 
@@ -64,6 +72,8 @@ stateDiagram-v2
     AWAITING_INPUT --> SUCCEEDED: approved
     RUNNING --> READY: retryable failure (attempt < max), not_before = backoff
     RUNNING --> READY: lease expired (recovery)
+    RUNNING --> READY: DEFERRED (not_before, attempt not consumed, ADR-021)
+    RUNNING --> CANCELLED: cancel observed / lease expired with cancel_requested
     RUNNING --> FAILED: non-retryable or attempts exhausted
     FAILED --> READY: manual retry (attempt reset)
     PENDING --> CANCELLED
@@ -80,6 +90,8 @@ stateDiagram-v2
     SCHEDULED_ON_YOUTUBE --> PUBLISHED: publish time passed + verified
     UPLOADING --> FAILED
     FAILED --> PENDING: retry (if slot still in future)
+    PENDING --> MISSED: slot_at passed before upload (e.g. re-auth needed)
+    UPLOADING --> MISSED: upload finished after slot_at (video left private, alert)
     PENDING --> CANCELLED
     SCHEDULED_ON_YOUTUBE --> CANCELLED: unschedule (sets video private, clears publishAt)
 ```

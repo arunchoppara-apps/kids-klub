@@ -1,0 +1,36 @@
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/kidsklub;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;AUTO_SERVER=TRUE
+    username: sa
+    password: ""
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    # Flyway owns schema; H2 TEXT/LONGTEXT typing differs from MySQL validate expectations (D-010).
+    hibernate.ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.default_batch_fetch_size: 32
+  flyway:
+    enabled: true
+    locations: classpath:db/migration,classpath:db/seed/local
+  thymeleaf.cache: false
+
+logging:
+  level:
+    com.kidsklub: DEBUG
+
+kidsklub:
+  encryption:
+    active-key: k-local-dev
+    keys: k-local-dev:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  # First-start admin when the DB has no users (override via KIDSKLUB_BOOTSTRAP_ADMIN_* in .env.local).
+  bootstrap:
+    admin:
+      username: bootstrap-admin
+      email: admin@local.test
+      display-name: Bootstrap Admin
+      password: bootstrap-admin-pass-12

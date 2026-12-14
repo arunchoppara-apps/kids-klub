@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="content">
+  <div th:if="${similarWarning}" class="alert alert-warning">
+    <p th:text="${similarWarning.message}">Similar topic exists</p>
+    <p class="mb-0 small">Check “Create anyway” below and save again to continue.</p>
+  </div>
+  <form th:action="${editing} ? @{/topics/{id}(id=${publicId})} : @{/topics}" method="post"
+        th:object="${topicForm}" class="nm-card card">
+    <div class="card-body vstack gap-3">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+      <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger" th:errors="*"></div>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label" for="title">Title</label>
+          <input id="title" class="form-control" th:field="*{title}" required/>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="categoryPublicId">Category</label>
+          <select id="categoryPublicId" class="form-select" th:field="*{categoryPublicId}" required>
+            <option value="">Choose…</option>
+            <option th:each="cat : ${categoryTree}" th:value="${cat.publicId()}" th:text="${cat.name()}"></option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="difficulty">Difficulty</label>
+          <select id="difficulty" class="form-select" th:field="*{difficulty}">
+            <option th:each="d : ${difficulties}" th:value="${d}" th:text="${d}"></option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="ageGroup">Age group</label>
+          <select id="ageGroup" class="form-select" th:field="*{ageGroup}">
+            <option th:each="a : ${ageGroups}" th:value="${a}" th:text="${a}"></option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="status">Status</label>
+          <select id="status" class="form-select" th:field="*{status}">
+            <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}"></option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="keywordsText">Keywords (comma-separated, max 15)</label>
+          <input id="keywordsText" class="form-control" th:field="*{keywordsText}"/>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="description">Description</label>
+          <textarea id="description" class="form-control" rows="3" th:field="*{description}"></textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="notes">Notes</label>
+          <textarea id="notes" class="form-control" rows="2" th:field="*{notes}"></textarea>
+        </div>
+        <div class="col-12" th:if="${similarWarning}">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" th:field="*{confirmSimilar}"/>
+            <label class="form-check-label">Create anyway (ignore similarity warning)</label>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" th:href="${editing} ? @{/topics/{id}(id=${publicId})} : @{/topics}">Cancel</a>
+      </div>
+    </div>
+  </form>
+</th:block>
+</body>
+</html>

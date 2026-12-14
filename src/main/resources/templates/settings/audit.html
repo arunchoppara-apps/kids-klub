@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="content">
+  <form class="row g-2 mb-3" method="get" th:action="@{/settings/audit}">
+    <div class="col-md-2"><input class="form-control" name="actor" th:value="${actor}" placeholder="Actor"/></div>
+    <div class="col-md-2"><input class="form-control" name="action" th:value="${action}" placeholder="Action"/></div>
+    <div class="col-md-2"><input class="form-control" name="entityType" th:value="${entityType}" placeholder="Entity"/></div>
+    <div class="col-md-2"><input class="form-control" type="date" name="from" th:value="${from}"/></div>
+    <div class="col-md-2"><input class="form-control" type="date" name="to" th:value="${to}"/></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Filter</button></div>
+  </form>
+  <table class="table nm-table table-sm">
+    <thead>
+    <tr><th>When</th><th>Actor</th><th>Action</th><th>Summary</th></tr>
+    </thead>
+    <tbody>
+    <tr th:each="event : ${events.content}">
+      <td th:text="${event.occurredAt}">when</td>
+      <td th:text="${event.actor}">actor</td>
+      <td th:text="${event.action}">action</td>
+      <td th:text="${event.summary}">summary</td>
+    </tr>
+    </tbody>
+  </table>
+</th:block>
+</body>
+</html>

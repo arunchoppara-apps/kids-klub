@@ -46,7 +46,10 @@ VALUES
 INSERT INTO application_configuration (config_key, config_value, value_type, category, description, editable,
   created_at, updated_at, created_by, updated_by, version) VALUES
 ('feature.gate.script-review',  'false', 'BOOLEAN', 'FEATURE', 'Pause production after script generation for review', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),
-('feature.gate.artwork-review', 'false', 'BOOLEAN', 'FEATURE', 'Pause production after artwork generation for review', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),
+('feature.gate.artwork-review', 'true',  'BOOLEAN', 'FEATURE', 'Pause production after artwork generation for review (default ON, ADR-026)', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),
+('feature.artwork-critic',      'false', 'BOOLEAN', 'FEATURE', 'Advisory vision-model scoring of artwork candidates (ADR-026)', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),
+('feature.youtube-publish',     'false', 'BOOLEAN', 'FEATURE', 'Allow real YouTube API uploads (otherwise dry-run only)', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),
+('youtube.api-audited',         'false', 'BOOLEAN', 'YOUTUBE', 'Set TRUE only after the YouTube API audit is approved; enables public/scheduled publishing (ADR-024)', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),
 ('feature.raster-hero-image',   'false', 'BOOLEAN', 'FEATURE', 'Generate raster hero images for thumbnails', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),
 ('feature.compilation',         'false', 'BOOLEAN', 'FEATURE', 'Enable compilation videos', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),
 ('feature.sound-effects',       'false', 'BOOLEAN', 'FEATURE', 'Enable sound effects in mixes', TRUE, '2026-01-01 00:00:00','2026-01-01 00:00:00','system','system',0),

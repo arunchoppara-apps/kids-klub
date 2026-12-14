@@ -22,18 +22,18 @@
 10. **Soft references for logs:** `audit_log` and `ai_usage_log` reference entities by id and public id without FKs,
     so logs outlive deleted entities.
 
-## 2. Table inventory (41 tables)
+## 2. Table inventory (43 tables)
 
 | Area | Tables |
 |---|---|
-| Security & admin | `app_user`, `app_user_role`, `audit_log`, `application_configuration`, `shedlock` |
+| Security & admin | `app_user`, `app_user_role`, `audit_log`, `application_configuration`, `shedlock`, `worker_node` |
 | Storage | `stored_object` |
 | AI | `ai_provider_configuration`, `prompt_template`, `ai_usage_log` |
 | Catalog | `art_category`, `art_topic`, `topic_keyword` |
 | Templates & audio library | `video_template`, `category_template`, `voice_profile`, `audio_track` |
 | Projects & content | `video_project`, `compilation_item`, `content_script`, `video_scene`, `drawing_stage`, `artwork`, `drawing_path` |
 | Production | `video_job`, `video_job_step`, `audio_asset`, `video_asset`, `thumbnail` |
-| Quality | `video_quality_report`, `quality_check_result`, `approval_decision` |
+| Quality | `video_quality_report`, `quality_check_result`, `approval_decision`, `publish_metadata` |
 | Publishing | `youtube_channel`, `oauth_credential`, `youtube_video`, `publishing_history`, `youtube_quota_usage` |
 | Calendar | `publishing_rule`, `publishing_rule_category`, `publishing_schedule` |
 | Analytics | `video_analytics_snapshot`, `channel_analytics_snapshot` |
@@ -62,6 +62,8 @@
 | **Added:** `youtube_quota_usage` | — | Quota ledger |
 | **Added:** `app_user`, `app_user_role` | — | Authentication/RBAC |
 | **Added:** `shedlock` | — | Distributed scheduler locks |
+| **Added (review):** `publish_metadata` | — | The frozen metadata snapshot the reviewer approves ([ADR-027](../02-architecture/architecture-decisions.md#adr-027-approved-publish-metadata-snapshot)) |
+| **Added (review):** `worker_node` | — | Worker heartbeat and visibility ([ADR-029](../02-architecture/architecture-decisions.md#adr-029-no-notification-table-worker-heartbeat-table)) |
 
 ## 3. Deletion strategies
 
@@ -148,7 +150,7 @@ character-set-server = utf8mb4
 collation-server     = utf8mb4_0900_ai_ci
 default-time-zone    = '+00:00'
 sql_mode             = STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
-innodb_buffer_pool_size = 1G     # ~25-40% RAM on shared VPS
+innodb_buffer_pool_size = 768M   # 4 GB web droplet shared with JVM + Apache (see production-deployment memory budget); 1G+ on 8 GB
 max_connections      = 100
 bind-address         = 10.122.0.2   # VPC private IP
 ```
@@ -162,7 +164,8 @@ Optionally, a separate migration user holds the DDL rights, and the runtime user
 |---|---|---|
 | `CHAR(36)` public_id | `UUID` | `@JdbcTypeCode(SqlTypes.CHAR) @Column(length = 36)` (prevents Hibernate 6 default BINARY on MySQL) |
 | `DATETIME(6)` | `Instant` | default with `hibernate.jdbc.time_zone=UTC` |
-| `TEXT` / `LONGTEXT` | `String` | `@JdbcTypeCode(SqlTypes.LONG32VARCHAR)` (verify `validate` on both DBs in Phase 2; record any deviation in ADRs) |
+| `TEXT` / `LONGTEXT` | `String` | `@JdbcTypeCode(SqlTypes.LONG32VARCHAR)`. H2 reports these columns as `CLOB`, while MySQL reports `LONGVARCHAR`, so `ddl-auto=validate` may disagree between the engines. **Rule (review):** MySQL (Testcontainers and prod) is authoritative and must pass `validate`. If H2 can't validate a mapping, set `ddl-auto=none` for the H2 profiles only, and record the decision. Never weaken the MySQL mapping to satisfy H2 |
+| `BOOLEAN` | `boolean` | MySQL stores `TINYINT(1)`. Connector/J's default `tinyInt1isBit=true` reports BIT, which Hibernate accepts. Keep the default |
 | `DECIMAL(p,s)` | `BigDecimal` | `@Column(precision = p, scale = s)` |
 | enum `VARCHAR(40)` | enum | `@Enumerated(EnumType.STRING)` |
 | `TIME` | `LocalTime` | default |

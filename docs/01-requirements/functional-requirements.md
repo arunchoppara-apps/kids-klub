@@ -9,7 +9,7 @@ The *Phase* column maps each requirement to its [implementation phase](../06-imp
 |---|---|---|---|
 | FR-DSH-01 | Show KPI cards: total topics, generated artworks, generated videos, pending approval, published, failed jobs | M | 4 (cards), 11/13 (live data) |
 | FR-DSH-02 | Show upcoming publishing schedule (next 14 days) | M | 14 |
-| FR-DSH-03 | Show recent activity feed (from audit log) | M | 4 |
+| FR-DSH-03 | Show recent activity feed (from audit log) | M | 4 ✅ |
 | FR-DSH-04 | Show generation statistics chart (videos per week by format/status) | S | 11 |
 | FR-DSH-05 | Show AI API usage and estimated cost (current month, per provider, per video) | M | 5 |
 | FR-DSH-06 | Show worker health (active jobs, queue depth, disk free) | S | 9 |
@@ -18,27 +18,27 @@ The *Phase* column maps each requirement to its [implementation phase](../06-imp
 
 | ID | Requirement | Pri | Phase |
 |---|---|---|---|
-| FR-CAT-01 | CRUD categories with name, slug, description, icon, display order | M | 4 |
-| FR-CAT-02 | Parent–child hierarchy (max depth 3), cycle prevention | M | 4 |
-| FR-CAT-03 | Category-specific prompt guidance (appended to AI prompts) | M | 4 |
+| FR-CAT-01 | CRUD categories with name, slug, description, icon, display order | M | 4 ✅ |
+| FR-CAT-02 | Parent–child hierarchy (max depth 3), cycle prevention | M | 4 ✅ |
+| FR-CAT-03 | Category-specific prompt guidance (appended to AI prompts) | M | 4 ✅ |
 | FR-CAT-04 | Default video template per category and per format | M | 10 |
-| FR-CAT-05 | Activate/deactivate; inactive categories excluded from generation and auto-scheduling | M | 4 |
-| FR-CAT-06 | Delete only if no topics; otherwise deactivate (soft delete) | M | 4 |
-| FR-CAT-07 | Category content type (DRAWING, COLOURING, CRAFT, ALPHABET, NUMBER) | M (field), F (non-drawing pipelines) | 4 |
+| FR-CAT-05 | Activate/deactivate; inactive categories excluded from generation and auto-scheduling | M | 4 ✅ |
+| FR-CAT-06 | Delete only if no topics; otherwise deactivate (soft delete) | M | 4 ✅ |
+| FR-CAT-07 | Category content type (DRAWING, COLOURING, CRAFT, ALPHABET, NUMBER) | M (field), F (non-drawing pipelines) | 4 ✅ |
 
 ## FR-TOP: Topic management (Module 3)
 
 | ID | Requirement | Pri | Phase |
 |---|---|---|---|
-| FR-TOP-01 | Create topics manually (title, category, difficulty, age group, keywords, notes) | M | 4 |
+| FR-TOP-01 | Create topics manually (title, category, difficulty, age group, keywords, notes) | M | 4 ✅ |
 | FR-TOP-02 | AI topic suggestions for a category (N suggestions, excludes existing topics) | M | 5 |
-| FR-TOP-03 | Difficulty: EASY, MEDIUM, HARD; Age group: 3–5, 6–8, 9–12 | M | 4 |
-| FR-TOP-04 | Keywords (many per topic, normalised lowercase) | M | 4 |
-| FR-TOP-05 | Topic status: IDEA → READY → IN_PRODUCTION → PRODUCED → PUBLISHED; ARCHIVED | M | 4 |
-| FR-TOP-06 | Duplicate prevention: normalised key unique per category; fuzzy similarity warning ≥ 0.85 | M | 4 |
+| FR-TOP-03 | Difficulty: EASY, MEDIUM, HARD; Age group: 3–5, 6–8, 9–12 | M | 4 ✅ |
+| FR-TOP-04 | Keywords (many per topic, normalised lowercase) | M | 4 ✅ |
+| FR-TOP-05 | Topic status: IDEA → READY → IN_PRODUCTION → PRODUCED → PUBLISHED; ARCHIVED | M | 4 ✅ |
+| FR-TOP-06 | Duplicate prevention: normalised key unique per category; fuzzy similarity warning ≥ 0.85 | M | 4 ✅ |
 | FR-TOP-07 | History: list all projects/videos produced from a topic, per format | M | 4 (view), 9 (data) |
-| FR-TOP-08 | Search, filter (category, status, difficulty), paginate | M | 4 |
-| FR-TOP-09 | Bulk import topics from CSV | S | 4 |
+| FR-TOP-08 | Search, filter (category, status, difficulty), paginate | M | 4 ✅ |
+| FR-TOP-09 | Bulk import topics from CSV | S | 4 ✅ |
 
 ## FR-SCR: Content and script generation (Module 4)
 
@@ -65,8 +65,10 @@ The *Phase* column maps each requirement to its [implementation phase](../06-imp
 | FR-ART-05 | Store prompts, model, seed, validation report, and provenance for every artwork version | M | 6 |
 | FR-ART-06 | Regenerate artwork (new version; previous retained) | M | 6 |
 | FR-ART-07 | Optional raster reference/hero image via image provider (thumbnail background) | S | 6/10 |
-| FR-ART-08 | Optional "artwork review" gate (feature flag) | S | 6 |
-| FR-ART-09 | Upload a hand-made SVG to replace generated artwork (validated + sanitised) | S | 6 |
+| FR-ART-08 | "Artwork review" gate (feature flag, **default ON**, per the architecture review / ADR-026) | **M** | 6 |
+| FR-ART-09 | Upload a hand-made SVG to replace generated artwork (validated + sanitised) | **M** (primary fallback, per the review) | 6 |
+| FR-ART-10 | *(review)* Generate N candidate plans per topic; advisory vision-model ranking; the reviewer picks one | M | 6 |
+| FR-ART-11 | *(review)* Topics too complex for the shape-first grammar are flagged (HARD), and the system recommends an SVG upload | S | 6 |
 
 ## FR-ANI: Drawing animation (Module 6)
 
@@ -109,6 +111,8 @@ The *Phase* column maps each requirement to its [implementation phase](../06-imp
 | FR-VID-07 | Regenerate video (from any step forward; reuse completed upstream artefacts) | M | 9 |
 | FR-VID-08 | All encoding settings come from template/config, never hard-coded | M | 9 |
 | FR-VID-09 | FFprobe verification of output properties | M | 9/11 |
+| FR-VID-10 | *(review)* Captions (SRT from narration timings) uploaded to YouTube; improves accessibility and reach | S | 17 |
+| FR-VID-11 | *(review)* Artefact retention: intermediate assets (scene clips, narration WAVs) of superseded versions purged after N days (config); final, approved assets retained | M | 9/16B |
 
 ## FR-THM: Thumbnail generation (Module 9)
 
@@ -133,6 +137,7 @@ The *Phase* column maps each requirement to its [implementation phase](../06-imp
 | FR-QC-08 | Checks have severity MANDATORY or ADVISORY; any failed MANDATORY check blocks approval and publishing | M | 11 |
 | FR-QC-09 | Manual approval workflow: approve / reject with reason / request regeneration of step | M | 11 |
 | FR-QC-10 | Reviewer checklist (child-safety, accuracy, audio, visuals) recorded with decision | M | 11 |
+| FR-QC-11 | *(review)* The reviewer approves the exact publish metadata. It's frozen on approval, and changing it requires re-approval (ADR-027) | M | 11 |
 
 ## FR-YT: YouTube integration (Module 11)
 
@@ -147,6 +152,10 @@ The *Phase* column maps each requirement to its [implementation phase](../06-imp
 | FR-YT-07 | Publishing history, YouTube video ID tracking, status sync | M | 13 |
 | FR-YT-08 | Quota accounting (estimated units/day) and upload blocking near quota | M | 13 |
 | FR-YT-09 | Multiple channels | F (schema ready in MVP) | 17 |
+| FR-YT-10 | *(review)* Crash-safe upload: no duplicate YouTube video on retry or restart (ADR-022) | M | 13 |
+| FR-YT-11 | *(review)* Manual-upload export package plus linking a manually uploaded video id (fallback while the API audit is pending) | M | 13 |
+| FR-YT-12 | *(review)* Public and scheduled API publishing enabled only when `youtube.api-audited=true` | M | 13/14 |
+| FR-YT-13 | Playlist assignment per category | F (deferred by the review) | 17 |
 
 ## FR-CAL: Content calendar (Module 12)
 
@@ -179,7 +188,7 @@ The *Phase* column maps each requirement to its [implementation phase](../06-imp
 | FR-CFG-02 | Voice, video, storage, scheduler, YouTube settings editable in UI (non-secret) | M | 4+ |
 | FR-CFG-03 | FFmpeg/FFprobe paths configurable + health check | M | 7 |
 | FR-CFG-04 | Secrets never stored in plain configuration tables; UI shows only "configured/not configured" | M | 3+ |
-| FR-CFG-05 | Feature flags (gates, auto-publish, raster artwork, compilation) | M | 4 |
+| FR-CFG-05 | Feature flags (gates, auto-publish, raster artwork, compilation) | M | 4 ✅ |
 
 ## FR-SEC / FR-AUD-LOG: Cross-cutting
 
@@ -187,5 +196,12 @@ The *Phase* column maps each requirement to its [implementation phase](../06-imp
 |---|---|---|---|
 | FR-SEC-01 | Form login, roles ADMIN, CONTENT_MANAGER, REVIEWER, VIEWER | M | 3 |
 | FR-SEC-02 | User management (ADMIN only) | M | 3 |
+| FR-SEC-03 | *(review)* Self-service password change, and admin-initiated password reset (temporary password with forced change; no email flow in MVP) | M | 3 |
+| FR-SEC-04 | *(review)* Encryption key rotation with re-encryption job and runbook | M | 12 |
+| FR-SEC-05 | *(review)* Public privacy-policy and terms pages (static, on the brand domain), required by Google OAuth and the YouTube audit | M | 16A |
+| FR-SEC-06 | Brute-force protection on `/login`: per-IP request cap, per-username failure counter across all IPs, account `locked_until`, progressive delay before checking credentials, **same generic error** for bad password / unknown user / locked account (no username enumeration) | M | 3 |
+| FR-SEC-07 | ADMIN can clear `locked_until`, view lockout status on the user record; lockouts are audited (`LOGIN_LOCKOUT`, `LOGIN_UNLOCK`) | M | 3 |
+| FR-SEC-08 | TOTP MFA (RFC 6238) **required for users with role ADMIN** in production before go-live; enrolment and recovery (admin clears MFA secret to force re-enrol) | M | 16B |
+| FR-SEC-09 | Optional login IP allowlist documented and configurable at Apache (`Require ip …`) or `kidsklub.security.login-allowed-cidrs` filter; recommended for internet-facing production | S | 16B |
 | FR-LOG-01 | Audit log for logins, config changes, approvals, publishing, deletions, OAuth connect/disconnect | M | 3+ |
 | FR-JOB-01 | Job list with status, progress, step timeline, logs, retry, cancel | M | 5 |

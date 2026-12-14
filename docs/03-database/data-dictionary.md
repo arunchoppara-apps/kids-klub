@@ -15,8 +15,10 @@ Standard columns (*std*): `public_id` (UUID, external id), `created_at`/`updated
 - **Purpose:** Admin-console users (adults only).
 - **PK:** `id` · **UK:** `public_id`, `username`, `email`
 - **Relationships:** 1–N `app_user_role`
-- **Notes:** `password_hash` uses the delegating encoder format (`{bcrypt}$2a$12$...`). `locked_until` is set by the
-  brute-force lockout. Rows are never hard-deleted; `enabled=false` instead.
+- **Notes:** `password_hash` uses the delegating encoder format (`{bcrypt}$2a$12$...`). `locked_until` is set when the
+  per-username failure threshold is exceeded (ADR-030); cleared automatically after expiry or by an ADMIN unlock.
+  `totp_secret_encrypted` and `mfa_enrolled_at` (V10, Phase 16B) hold TOTP enrolment for FR-SEC-08. Rows are never
+  hard-deleted; `enabled=false` instead.
 
 ### `app_user_role`
 - **Purpose:** Role assignments (`ADMIN`, `CONTENT_MANAGER`, `REVIEWER`, `VIEWER`).
@@ -209,6 +211,16 @@ Standard columns (*std*): `public_id` (UUID, external id), `created_at`/`updated
 - **FK:** `project_id`, `quality_report_id` · **IDX:** (`project_id`, `decided_at`)
 - **Notes:** An approval is only valid if the report is publishable and belongs to the same `project_version`.
 
+### `publish_metadata` *(added by the architecture review, ADR-027)*
+- **Purpose:** The exact YouTube metadata the reviewer approves. There is one row per project version.
+- **UK:** (`project_id`, `project_version`) · **FK:** `project_id`, `approval_decision_id`
+- **Notes:** It's drafted at QC and editable until approval, then frozen (`frozen_at`). Uploads use only frozen rows.
+  An edit after approval sends the project back to PENDING_APPROVAL.
+
+### `worker_node` *(added by the architecture review, ADR-029)*
+- **Purpose:** Heartbeats from worker nodes, so the web node can show worker health. **UK:** `node_id`
+- **Notes:** `heartbeat_at` uses DB time. A node is considered DOWN when its heartbeat is more than 2 minutes old.
+
 ---
 
 ## Publishing and calendar
@@ -216,6 +228,8 @@ Standard columns (*std*): `public_id` (UUID, external id), `created_at`/`updated
 ### `youtube_channel`
 - **Purpose:** A connected YouTube channel and its defaults. **UK:** `youtube_channel_id`
 - **Notes:** `time_zone` is an IANA id. `upload_lead_time_minutes` sets how early before the slot the upload starts.
+  `last_verified_at` is set by `ChannelHealthJob`. `uploads_playlist_id` is used for the last-resort duplicate-upload
+  check.
 
 ### `oauth_credential`
 - **Purpose:** Encrypted Google OAuth tokens. One row per channel (**UK** `channel_id`).
@@ -224,7 +238,9 @@ Standard columns (*std*): `public_id` (UUID, external id), `created_at`/`updated
 
 ### `youtube_video`
 - **Purpose:** The YouTube-side representation of an uploaded project version.
-- **UK:** `youtube_video_id` (nullable until the upload completes) · **IDX:** `project_id`, (`channel_id`, `publish_state`)
+- **UK:** `youtube_video_id` (nullable until the upload completes), (`project_id`, `project_version`, `channel_id`)
+  (one upload per version and channel, which makes uploads idempotent) · **IDX:** `project_id`,
+  (`channel_id`, `publish_state`)
 - **Notes:** `upload_session_uri_enc` is encrypted, because a resumable session URI acts as a bearer credential for
   that upload.
 

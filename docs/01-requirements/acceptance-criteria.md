@@ -37,6 +37,8 @@ Phase-level acceptance criteria live in each [implementation prompt](../implemen
 
 ## E. Security
 - [ ] AC-17: All admin pages require authentication, and role restrictions are enforced (MockMvc tests per role).
+- [ ] AC-17a: Login returns the same error message for unknown user, bad password and locked account; after the configured failure threshold, `locked_until` is set and audited; ADMIN can unlock.
+- [ ] AC-17b: (Go-live) Every ADMIN has MFA enrolled; prod rejects ADMIN sessions without a verified TOTP step (FR-SEC-08).
 - [ ] AC-18: No secrets appear in logs, HTML or error pages (log scanning test with canary secrets).
 - [ ] AC-19: OAuth tokens in the DB are ciphertext.
 - [ ] AC-20: The production security checklist is completed.

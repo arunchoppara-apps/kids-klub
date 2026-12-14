@@ -1,7 +1,7 @@
 # Phase 2: Database Design, Entities and Repository Layer
 
 ## 1. Phase objective
-Implement the complete relational schema with Flyway (V1–V8, plus local seed data), JPA entities for all 41 tables in
+Implement the complete relational schema with Flyway (V1–V8, plus local seed data), JPA entities for all 43 tables in
 their owning modules, and Spring Data repositories, verified on **both H2 and MySQL 8.4**.
 
 ## 2. Scope
@@ -25,6 +25,9 @@ Phase 1.
 ## 5. Detailed implementation tasks
 1. Copy the DDL from `docs/03-database/schema-ddl.md` into `src/main/resources/db/migration/V1__core_admin.sql` … `V7__publishing_calendar_analytics.sql`. Create `V8__reference_data.sql` from `seed-data.md §1`.
 2. Create `db/seed/local/R__local_seed_data.sql`, made idempotent with `INSERT ... SELECT ... WHERE NOT EXISTS`.
+   Portability: MySQL requires `FROM DUAL` when a `SELECT` of literals has a `WHERE` clause, so write
+   `INSERT INTO t (...) SELECT 'a', 'b' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM t WHERE ...)`. H2 accepts `DUAL`.
+   Repeatable migrations re-run whenever their checksum changes, so every statement must be safe to run twice.
    Configure `spring.flyway.locations` per profile.
 3. `BaseEntity` (`@MappedSuperclass`): `id`; `publicId` (UUID as `CHAR(36)` via `@JdbcTypeCode(SqlTypes.CHAR)`);
    auditing fields; `@Version version`; and a `@PrePersist` that assigns `publicId` when it is null (UUID v7 via
@@ -90,7 +93,11 @@ None.
 - `PublicIds` produce valid UUIDs.
 
 ## 11. Integration testing requirements
-- `FlywayMigrationH2Test` (`@DataJpaTest`): migrations apply, and `ddl-auto=validate` passes.
+- `FlywayMigrationH2Test` (`@DataJpaTest`): migrations apply, and `ddl-auto=validate` passes. If H2 can't validate
+  `TEXT`/`LONGTEXT` mappings, follow the rule in `database-design.md §6`: MySQL validation is authoritative, and H2
+  falls back to `none`, with a recorded decision.
+- Guard-uniqueness tests must also cover multiple NULLs being allowed in the unique guard columns on **both**
+  engines, because the guard design depends on it.
 - `FlywayMigrationMySqlIT` (Testcontainers `mysql:8.4`, `@SpringBootTest` with the datasource overridden): the same
   checks.
 - Repository ITs (run on **both** H2 and MySQL via an abstract base class with two subclasses):
@@ -110,7 +117,8 @@ None.
 ## 13. Acceptance criteria
 - `./mvnw verify` green, including the MySQL ITs.
 - The local app starts with the seeded categories and topics visible in the H2 console.
-- All 41 tables exist, with constraint names as documented.
+- All 43 tables exist (including `publish_metadata` and `worker_node`, added by the architecture review), with
+  constraint names as documented.
 
 ## 14. Completion checklist
 - [ ] Migrations V1–V8 + R seed

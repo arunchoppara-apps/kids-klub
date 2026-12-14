@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      layout:decorate="~{nimbus/layouts/auth}"
+      lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="content">
+  <div class="alert alert-success" th:if="${showLogout}" role="status">You have been signed out.</div>
+  <div class="alert alert-warning" th:if="${showRateLimit}" role="alert" th:text="${rateLimitMessage}"></div>
+  <div class="alert alert-danger" th:if="${showLoginError}" role="alert" th:text="${loginError}"></div>
+  <form th:action="@{/login}" method="post" class="vstack gap-3">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <div>
+      <label class="form-label" for="username">Username</label>
+      <input class="form-control" id="username" name="username" type="text" autocomplete="username" required/>
+    </div>
+    <div>
+      <label class="form-label" for="password">Password</label>
+      <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required/>
+    </div>
+    <button class="btn btn-primary w-100" type="submit">Sign in</button>
+  </form>
+</th:block>
+</body>
+</html>

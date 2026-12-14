@@ -21,12 +21,23 @@ Then run the go-live checklist.
 **Out:** Kubernetes or autoscaling (future).
 
 ## 3. Prerequisites
-Phases 1–15 complete (or the MVP cut line from `implementation-roadmap.md`). Admin: DigitalOcean account, domain
-purchased and DNS managed, Spaces keys, Google OAuth production redirect URIs, OpenAI production key with spend
-limits, YouTube API audit status known.
+This phase runs in two parts (architecture review):
+- **16A, early infrastructure (after Phase 4, about 1.5 days):**
+  - provision a **dev/staging** droplet running MySQL 8.4, Apache and TLS;
+  - add the `deploy/` scripts, systemd units and the release workflow;
+  - deploy the current build with `web,worker` roles and mock providers.
+
+  This gives a real MySQL environment early, and an HTTPS host for the privacy-policy page and OAuth redirect URIs.
+  It also enables the real-provider tests that M3 (Phase 11) needs.
+- **16B, production go-live (after Phase 14, or the MVP cut line, about 3 days):** production droplets (web and
+  worker), Spaces, backups, monitoring, soak test, security verification and the go-live checklist.
+
+Admin prerequisites: a DigitalOcean account; the domain purchased, with DNS managed; Spaces keys; Google OAuth
+redirect URIs; an OpenAI production key with spend limits; the YouTube API audit status known (if not approved, go
+live with the manual-upload export, ADR-024).
 
 ## 4. Dependencies
-All feature phases; `production-deployment.md`.
+16A: Phase 4 and `production-deployment.md`. 16B: Phases 11–14 and 16A.
 
 ## 5. Detailed implementation tasks
 1. `deploy/` directory (committed, **no secrets**):
@@ -40,7 +51,8 @@ All feature phases; `production-deployment.md`.
      install to `/opt/kidsklub/releases/{version}`, switch the `current` symlink, restart, poll
      `/actuator/health/readiness`, roll back automatically on failure);
    - `scripts/backup-mysql.sh` (`mysqldump --single-transaction` | gzip | age or gpg encryption, upload to the
-     backups bucket, retention 7 daily, 4 weekly, 6 monthly);
+     backups bucket, retention 7 daily, 4 weekly, 6 monthly). The backups also need the **encryption key ring**
+     (stored separately and offline): restoring the DB without the keys makes all OAuth tokens unusable;
    - `scripts/restore-mysql.sh` (documented, with confirmation prompts).
 2. CI: on a tag `v*`, build, test and attach the JAR plus SHA-256 checksum to a GitHub Release. Deployment stays
    manual and approved (a workflow with `environment: production` approval is optional).
@@ -69,6 +81,15 @@ All feature phases; `production-deployment.md`.
    - unattended-upgrades;
    - the secrets file is mode 0640 owned by root:kidsklub;
    - verify that no secrets appear in logs (grep the log files for key patterns).
+7b. Memory budget: apply the web-droplet budget in `production-deployment.md` (`-Xmx1g`, buffer pool 768M, 2 GB
+    swap), or use an 8 GB droplet. Check that the worker JVM `-Xmx3g` plus FFmpeg peaks fit in 8 GB during the soak.
+7c. **16B only — login hardening for go-live (FR-SEC-08, FR-SEC-09):**
+    - Application: Flyway **V10** (`totp_secret_encrypted`, `mfa_enrolled_at`); TOTP enrolment and verification
+      (`MfaEnrollmentService`, `MfaVerificationFilter`, `/mfa/enrol`, `/mfa/verify`); prod profile requires MFA for
+      every user with role ADMIN; `UserService.resetMfa` for recovery.
+    - Infrastructure: document optional Apache `Require ip` for `/login` in `deploy/apache/kidsklub.conf.example`;
+      env var `KIDSKLUB_SECURITY_LOGIN_ALLOWED_CIDRS` when not terminating at Apache.
+    - Checklist: every ADMIN enrolled before marking go-live complete (AC-17b).
 8. Soak test: a production-like run of 10 videos (mock or real providers on a budget cap) on the worker. Record CPU,
    RAM, disk, render times and failures; tune the resource permits and JVM flags (`-XX:MaxRAMPercentage`,
    `-XX:+UseG1GC`).
@@ -79,11 +100,14 @@ All feature phases; `production-deployment.md`.
     resource limits via systemd `MemoryMax` and `CPUQuota`.
 
 ## 6. Classes/packages
-No application classes beyond production config tweaks (`application-prod.yml`: forward headers strategy
-`framework`, secure cookies, session timeout, Hikari sizing).
+- **16A:** production config tweaks only (`application-prod.yml`: forward headers strategy `framework`, secure
+  cookies, session timeout, Hikari sizing).
+- **16B:** MFA package per LLD §3.2 (`MfaEnrollmentService`, `MfaVerificationFilter`, `MfaController`); optional
+  `LoginAllowedCidrFilter` if not enforced only at Apache.
 
 ## 7. Database changes
-None (Flyway runs automatically on web startup). The production DB is created manually with utf8mb4.
+**16B:** `V10__user_mfa.sql` on go-live (see `schema-ddl.md`). Otherwise none. The production DB is created manually
+with utf8mb4; Flyway runs on web startup.
 
 ## 8. Integration changes
 Production credentials configured via env. Every integration is live-verified in production (OpenAI small request,
@@ -133,7 +157,8 @@ deployment approval.
 
 ## Cursor prompt
 ```text
-Implement PHASE 16 (Production deployment) of Kids Klub Studio.
+Implement PHASE 16<A|B> (16A = early dev/staging infrastructure; 16B = production go-live) of Kids Klub Studio.
+State which part you are executing; for 16A do only the dev/staging scope in section 3.
 Read: docs/07-deployment/production-deployment.md (entire), docs/07-deployment/environment-configuration.md,
 docs/07-deployment/backup-and-recovery.md, docs/07-deployment/monitoring.md, docs/02-architecture/deployment-architecture.md,
 docs/04-integrations/digitalocean-storage-integration.md, and docs/implementation-prompts/phase-16-deployment.md.

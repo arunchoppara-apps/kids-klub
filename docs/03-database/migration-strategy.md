@@ -42,6 +42,13 @@ src/main/resources/db/
    start otherwise.
 7. Production: back up before deploying a release that contains migrations (`scripts/pre-deploy-backup.sh`).
 8. `spring.flyway.baseline-on-migrate=false`. The schema is created from V1.
+9. **Rolling deploys use expand/contract.** The web node migrates first, and workers on the previous build keep
+   running against the new schema until they're redeployed. Every migration must therefore be backward compatible
+   with the previous release: add columns as nullable or with defaults, and remove only in a later release (rule 4).
+   Deploy order: web (migrate), then workers.
+10. Until Phase 2 applies V1–V8 for the first time, the DDL in [schema-ddl.md](schema-ddl.md) is a design reference
+    and may be edited in place (as the [architecture review](../architecture-review.md) did). After that, rule 1
+    applies.
 9. `spring.flyway.clean-disabled=true` in every environment except tests.
 
 ## 3. Reference vs seed data

@@ -12,5 +12,5 @@ All diagrams are Mermaid, embedded in Markdown, so they render on GitHub and in 
 | External integration diagram | [external-integrations.md](external-integrations.md) |
 | State machines (project, job, step, schedule) | [state-machines.md](state-machines.md) |
 | ER diagram | [../../03-database/er-diagram.md](../../03-database/er-diagram.md) |
-| Sequence diagrams (15 workflows) | [../../05-design/sequence-diagrams.md](../../05-design/sequence-diagrams.md) |
+| Sequence diagrams (21 workflows; 16–21 added by the architecture review) | [../../05-design/sequence-diagrams.md](../../05-design/sequence-diagrams.md) |
 | Class diagrams | [../../05-design/class-diagrams.md](../../05-design/class-diagrams.md) |

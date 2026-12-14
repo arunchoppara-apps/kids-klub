@@ -78,6 +78,11 @@ is acceptable inside a private VPC.
 **Consequences.** No new infrastructure, and the queue is transactional with domain data. Throughput (dozens of
 steps per minute) is far above need. Polling interval: 5 s, with immediate re-poll after a completion.
 
+**Amended by ADR-021:**
+- heartbeats and completion are fenced by (`lease_owner`, `attempt`);
+- lease times come from DB time;
+- a `DEFERRED` outcome is added.
+
 **Alternatives.** Redis Streams, RabbitMQ or SQS are deferred to Phase 17, behind the `JobQueue` interface.
 
 ---
@@ -123,6 +128,12 @@ centre-line strokes, and has no meaningful drawing order.
 
 **Consequences.** Animation becomes deterministic and testable, and stages are always consistent. Visual quality
 depends on prompt engineering and the part library, which are iterated in Phase 6 and Phase 17.
+
+**Amended by ADR-026 (architecture review, 2026-12-07):**
+- stage keys in the plan must match the script's stage keys **exactly** (the earlier "±1" tolerance is removed);
+- several candidate plans are generated, with a vision-model critique used as an advisory ranking signal;
+- the artwork review gate is **on by default**;
+- a go/no-go feasibility spike (Phase 1B) precedes the main build.
 
 ---
 
@@ -234,6 +245,11 @@ library's resumable `MediaHttpUploader`, with a progress listener.
 **Alternatives.** Spring Security `oauth2Client` is viable, but token encryption and multi-channel mapping would need
 customisation anyway. A raw REST implementation means more code for resumable uploads.
 
+**Amended by ADR-022 and ADR-023 (architecture review):**
+- `videos.insert` media upload uses our own resumable-protocol client, because `MediaHttpUploader` cannot resume a
+  session from another process;
+- the OAuth scopes now include `youtube.force-ssl`.
+
 ---
 
 ## ADR-013: Portable Flyway migrations; H2 (MySQL mode) locally, MySQL verified via Testcontainers
@@ -288,6 +304,43 @@ user's zone.
 (`webjars-locator-lite`), and their versions are pinned in the POM. Progressive enhancement uses small ES modules (job
 progress polling, previews, toasts). There is no build toolchain (Node) for MVP.
 
+**Amended by ADR-031:** admin chrome (layouts, sidebar, component fragments, base CSS/JS) comes from the **`nimbus-theme`**
+Maven dependency; Bootstrap WebJar versions must stay aligned with that JAR. Kids Klub–specific tokens and scripts
+remain in this application.
+
+---
+
+## ADR-031: Nimbus theme Maven dependency for admin UI
+**Status:** Accepted (documentation, pre–Phase 3)
+
+**Context.** Kids Klub needs a consistent admin shell (sidebar, KPI cards, tables, forms, auth layout). The
+`admin-theme` repository ships a reusable **Nimbus** theme core. Maintaining a duplicate `layout/main.html` and fragment
+set in `kids-klub` would drift from the theme’s tested components and lint rules.
+
+**Decision.**
+
+- Add **`com.admintheme:nimbus-theme`** (`0.1.0-SNAPSHOT`, built from `admin-theme/nimbus-theme/`) as a Maven dependency
+  starting in **Phase 3** (security + UI framework).
+- Spring Boot loads `templates/nimbus/` and `static/nimbus/` from the dependency JAR.
+- Component-scan **`com.admintheme.nimbus`** so `NimbusModelAdvice` is active.
+- Implement **`NavigationRegistry`** once for Kids Klub routes (`KidsKlubNavigation`); do not copy `DemoNavigation`.
+- Pages use **`layout:decorate="~{nimbus/layouts/…}"`** and compose **`nimbus/components/*`** fragments.
+- **Branding:** override Nimbus CSS variables in host-only `static/css/kidsklub-theme.css` per [ui-ux-design.md](../05-design/ui-ux-design.md);
+  do not fork theme files inside the JAR.
+- **Install** the library locally with `mvn install` in `admin-theme/nimbus-theme` until it is published to a registry.
+
+**Consequences.**
+
+- (+) Shared component library, dark mode, and accessibility patterns from Nimbus.
+- (+) Theme fixes propagate via dependency version bumps.
+- (−) Depends on sibling repo build (or private artifact) in CI.
+- (−) `nimbus-theme` is compiled against Spring Boot **3.5.x**; Kids Klub stays on 3.5 per ADR-002 (compatible with
+  `NimbusModelAdvice` and Thymeleaf 3.1 rules).
+
+**Alternatives.** Copy theme-dist zip into `src/main/` (rejected: harder to update). Build a custom layout from scratch
+(rejected: duplicates Phase 3 scope). Depend on the full `admin-theme` demo artifact (rejected: pulls demo controllers and
+sample data).
+
 ---
 
 ## ADR-018: Mock providers and feature flags
@@ -299,6 +352,12 @@ tests. Feature flags live in `application_configuration` (key `feature.*`) with 
 `feature.raster-hero-image`, `feature.compilation`, `feature.auto-publish` (channel-level as well), and
 `feature.sound-effects`.
 
+**Amended (architecture review):**
+- `feature.gate.artwork-review` defaults to **true**, because rendering a full video from unrecognisable artwork
+  wastes money and reviewer time;
+- `feature.gate.script-review` stays false;
+- `feature.youtube-publish` defaults to false and `kidsklub.youtube.dry-run` to true outside production.
+
 ---
 
 ## ADR-019: Rate limiting with Bucket4j (in-memory, per node)
@@ -308,6 +367,8 @@ tests. Feature flags live in `application_configuration` (key `feature.*`) with 
 endpoints. In-memory buckets are sufficient while there is a single web node. A distributed (JDBC/Redis) backend can
 be added in Phase 17.
 
+Login-specific brute-force rules (dual buckets, account lock, progressive delay, generic errors) are in **ADR-030**.
+
 ---
 
 ## ADR-020: Bundled OFL fonts and brand assets
@@ -315,6 +376,231 @@ be added in Phase 17.
 
 **Decision.** Bundle open-licence fonts (Baloo 2 for headings, Nunito for body, both SIL OFL) under
 `resources/fonts` with their licence files, so text renders identically on Windows and Linux.
+
+---
+
+## ADR-021: Fenced step completion, lease loss handling and DEFERRED outcome
+**Status:** Accepted (architecture review)
+
+**Context.** A lease can expire while a step is still running, for example after a long GC pause, a DB outage
+during heartbeats, or clock skew between nodes. Recovery then returns the step to READY, and a second worker may run
+it concurrently. Without fencing, the stale worker could later overwrite the outcome. Separately, quota waits and
+YouTube processing polls must not block a thread or consume attempts.
+
+**Decision.**
+- **Fencing token = (`lease_owner`, `attempt`).** Every heartbeat, progress update and completion is a conditional
+  UPDATE `... WHERE id=? AND status='RUNNING' AND lease_owner=? AND attempt=?`. If 0 rows are updated, the worker has
+  **lost the lease**: it cancels the handler, destroys child processes, discards its outputs (it never commits domain
+  rows) and logs `LEASE_LOST`.
+- Heartbeat failure: if a heartbeat cannot be written for ≥ 2/3 of the lease duration, the executor aborts the
+  handler itself, before recovery can hand the step to someone else.
+- Lease timestamps use **database time**, not node clocks, which avoids cross-node skew. The portable approach is
+  `SELECT CURRENT_TIMESTAMP(6)` once per poll or heartbeat, then compute offsets from that value. Date-arithmetic SQL
+  differs between H2 and MySQL, so don't use it. Nodes also run chrony.
+- Handlers write domain outputs **in the same transaction as the fenced completion** (`StepCompletionService`), or
+  upsert them idempotently by deterministic key, so a duplicate execution cannot create two artefact rows.
+- `StepResult.Outcome` gains `DEFERRED(notBefore, reason)`: the step returns to READY with `not_before`, **without**
+  consuming an attempt. It is used for quota waits, YouTube processing polls and rate-limit windows, and has a
+  per-step maximum deferral age (for example 24 h), after which the step fails.
+- Step promotion (next step READY, or job SUCCEEDED and guard cleared) happens in the same transaction as the fenced
+  completion.
+
+**Consequences.** At-least-once execution is preserved, and duplicates become harmless. Handlers must be idempotent
+(already required by ADR-010 deterministic keys).
+
+---
+
+## ADR-022: Own resumable-upload client for YouTube `videos.insert`
+**Status:** Accepted (architecture review)
+
+**Context.** `MediaHttpUploader` resumes only within a single process and does not expose or accept a session URI
+for cross-process resume. If a worker crashes after YouTube completes the upload but before the video id is
+persisted, a naive retry creates a **duplicate public video**.
+
+**Decision.** `YouTubeResumableUploadClient` implements the documented resumable protocol on Spring `RestClient`
+(or `java.net.http`):
+1. Initiate with `POST …/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status` using the metadata JSON,
+   and get `Location`.
+2. **Persist the session URI** (encrypted, in `youtube_video.upload_session_uri_enc`) **before sending any bytes**.
+3. Upload chunks with `PUT` (multiples of 256 KiB, default 8 MiB), persisting `bytes_uploaded` after each `308`.
+4. On retry, query with `PUT` and `Content-Range: bytes */{total}`:
+   - `308` plus `Range` means resume;
+   - `200`/`201` means **the upload already completed**, so take the video id from the body (no duplicate);
+   - `404`/`410` means the session expired (about 1 week), so start a new session.
+
+The Google client library is still used for all non-media calls (`videos.list`, `thumbnails.set`, `channels.list`,
+analytics). The description marker search from sequence diagram #11 is kept only as a last-resort check when the
+session URI was never persisted.
+
+**Consequences.** About 200 lines of protocol code with WireMock contract tests, and duplicate uploads are prevented
+by construction.
+
+---
+
+## ADR-023: OAuth scopes and consent-screen publishing status
+**Status:** Accepted (architecture review)
+
+**Decision.**
+- **Scopes:** `youtube.upload`, `youtube.force-ssl` and `yt-analytics.readonly`.
+  - `force-ssl` is required for `videos.update` (reschedule or unschedule) and `playlistItems.insert`. It also
+    covers read access, so `youtube.readonly` is dropped.
+  - All three are *sensitive* (not *restricted*) scopes.
+- **Consent screen:** move to *In production* **before** any end-to-end testing longer than a few days. Refresh tokens
+  issued while the app is in *Testing* expire after 7 days.
+- An app that is *In production* but unverified shows an "unverified app" warning and is capped at 100 users. That is
+  acceptable for an internal tool where only the channel owner connects. Verification is still pursued, but it is
+  **not on the critical path** (verify the current Google policy at the time).
+
+---
+
+## ADR-024: Single scheduling strategy (YouTube `publishAt`) plus a manual-upload fallback
+**Status:** Accepted (architecture review)
+
+**Context.** The DDL (`publishing_schedule.upload_at`, `SCHEDULED_ON_YOUTUBE`) and sequence diagram #12 assumed an
+upload in advance with `publishAt`. A draft Phase 14 prompt added a second app-triggered strategy, which doubled the
+code paths. Separately, unaudited API projects are **locked to private**, so neither strategy can publish publicly
+until the audit passes.
+
+**Decision.**
+- One strategy: at `upload_at = slot_at − channel.upload_lead_time_minutes`, upload as `private` with
+  `status.publishAt = slot_at`. Reschedule or unschedule via `videos.update`.
+- Only when `youtube.api-audited=true` (a config flag set by the admin after approval) can schedules and "publish now
+  as public" be created. Otherwise only *private* uploads are offered.
+- **Manual-upload export (fallback, MVP):** for an APPROVED project, the operator can download an "upload package"
+  containing the final MP4, the selected thumbnail, and `metadata.txt` (title, description, tags, made-for-kids and
+  synthetic-media values). They upload it via YouTube Studio, then paste back the video id to link it
+  (`publish_state = MANUAL`). This keeps go-live independent of the audit timeline.
+- Schedulers that only create jobs (publishing dispatcher, analytics sync) run on the **web** role (ADR-003).
+
+---
+
+## ADR-025: Encrypted value format and associated data
+**Status:** Accepted (architecture review)
+
+**Decision.**
+- All encrypted columns (OAuth tokens, upload session URIs) use a self-describing string
+  `v1:{kid}:{base64(iv‖ciphertext‖tag)}`.
+- AAD = `{table}:{rowPublicIdOrChannelPublicId}:{column}`, which binds the ciphertext to its row and column, so it
+  can't be swapped between rows.
+- `oauth_credential.key_id` is kept as a denormalised column, so the re-encryption job can find rows that use old
+  keys.
+- Encryption is applied explicitly in the owning store (`GoogleCredentialStore`, `YouTubeUploadService`), not through
+  a JPA `AttributeConverter`, because a converter can't see the row identity needed for the AAD.
+- The format replaces the AAD = key-id-only sample in `google-oauth-integration.md`.
+
+---
+
+## ADR-026: Reliable original artwork from a single topic
+**Status:** Accepted (architecture review). Amends ADR-005.
+
+**Context.** The central product risk: can an LLM reliably produce a *recognisable, original, tutorial-friendly*
+drawing from only a topic? LLMs are weak at precise coordinate geometry, and raw Bézier output is often lumpy or
+mis-proportioned. Image models draw well but can't provide stroke order or consistent stages.
+
+**Decision.** The goal is not "the LLM draws anything". It is "the LLM composes simple, kid-tutorial drawings
+within a constrained grammar, with human approval":
+1. **Constrain the domain:** MVP categories are those suited to simple-shape construction (animals in cartoon style,
+   fruit, vehicles, flowers, objects, emoji-style faces). Topics flagged *complex* (realistic people, perspective
+   scenes) are rejected or marked HARD and require an uploaded SVG.
+2. **Shape-first grammar:** the prompt and schema favour primitives (`CIRCLE`, `ELLIPSE`, `RECT`, `POLYGON`) and
+   `PART`s over free paths. A curated **part library** supplies the hard details (eyes, mouths, ears, tails, wheels,
+   petals, leaves). Free `PATH` strokes are limited to simple curves (≤ 6 segments each).
+3. **Candidates and ranking:** generate N=3 candidate plans (one call with `n` or three calls) and validate them
+   deterministically. Render each to PNG, then ask a **vision-capable model** to score it for recognisability and
+   kid-appropriateness (1–5 with reasons). This is **advisory**: it ranks candidates, but never auto-approves.
+4. **Human artwork gate on by default:** the reviewer picks a candidate, regenerates, or uploads an SVG. The cost of
+   a rejected plan is about $0.01–0.05, versus minutes of rendering.
+5. **Fallbacks:** admin SVG upload (supported subset) and a curated **seed gallery** of hand-checked plans, which
+   provide few-shot examples and can be reused as variations.
+6. **Measurable gate:** the Phase 1B spike must reach ≥ 70 % "recognisable" (human-judged) on a 20-topic evaluation
+   set with the shape-first grammar. Otherwise, the product pivots before Phase 6: an SVG-upload-first workflow with
+   AI only for script, narration and metadata. Both outcomes keep the rest of the architecture unchanged.
+
+**Consequences.** Reliability comes from constraints, ranking and human review, not from assuming that the model is
+capable. The docs never claim generated artwork reproduces any source illustration.
+
+---
+
+## ADR-027: Approved publish metadata snapshot
+**Status:** Accepted (architecture review)
+
+**Context.** Title, description, tags and flags could be edited after approval, so the published metadata might not
+be what the reviewer approved.
+
+**Decision.**
+- New table `publish_metadata` (one row per project version): it is drafted from the script, template and channel
+  defaults at QUALITY_VALIDATION, and is editable until approval. Editing re-runs only `MetadataCheck` and
+  `MadeForKidsFlagCheck`.
+- Approval **freezes** it (`frozen_at`, `approval_decision_id`), and the upload uses only the frozen row.
+- Post-approval changes require a new approval (the status goes back to PENDING_APPROVAL), but not a re-render.
+
+---
+
+## ADR-028: The timeline is the single source of truth for audio/video alignment
+**Status:** Accepted (architecture review)
+
+**Decision.**
+- `TimelineBuilder` produces the **full programme timeline**: the template intro, script scenes (INTRO, DRAWING,
+  COLOURING, SHOWCASE, OUTRO) and the template outro.
+- Transitions are modelled as overlaps: each `xfade` of duration `t` shortens the programme by `t`, and the next
+  segment's start time is reduced accordingly.
+- `AudioMixService` mixes narration, music and jingles against these absolute programme times, so the mix length
+  equals the programme length. `VideoComposer` uses the same offsets for `xfade`.
+- Tests assert that the mix duration and the composed video duration match within 1 frame.
+
+---
+
+## ADR-029: No notification table; worker heartbeat table
+**Status:** Accepted (architecture review)
+
+**Decision.**
+- In-app alerts are **derived by queries**: failed jobs, QC_FAILED projects, pending approvals older than 48 h,
+  channels needing re-auth, and quota warnings. They're shown in a top-bar dropdown and on the dashboard, and emailed
+  optionally. No notification table is needed for MVP.
+- A small `worker_node` table (heartbeat every 30 s: node id, roles, version, free scratch disk, running steps)
+  gives the web node visibility into separate worker droplets for the dashboard and health checks.
+
+---
+
+## ADR-030: Login brute-force protection, account lockout and MFA at go-live
+**Status:** Accepted (login-hardening update)
+
+**Context.** The admin console holds YouTube OAuth tokens, provider secrets and publishing controls. Online password
+guessing, credential stuffing and distributed sprays must be slowed and capped. Lockout alone does not stop an
+attacker who already has the correct password (phishing, reuse). User enumeration via different error messages aids
+targeted attacks.
+
+**Decision.**
+- **`LoginAttemptService`** uses Bucket4j with **three independent limits** (defaults in `SecurityProperties`, overridable
+  via `kidsklub.security.lockout.*`):
+  1. **Per client IP** — cap `POST /login` at **30 requests / 15 min** (returns HTTP 429 or redirects to login with a
+     generic rate message; does not reveal whether the username exists).
+  2. **Per (normalized username, IP)** — after **5 failed** authentication attempts in **15 min**, reject further
+     attempts from that pair until the window resets (bucket exhausted).
+  3. **Per username (global)** — after **10 failed** attempts from **any** IP in **15 min**, set `app_user.locked_until =
+     now + 15 min`** (DB time). `JpaUserDetailsService` treats `locked_until > now` as locked.
+- **Progressive delay:** before validating credentials, sleep `min(2^(consecutiveFailures-1), 8)` seconds (capped at
+  8 s) based on the per-username counter, to slow sprays without locking shared NAT users too aggressively.
+- **Generic failure response:** always *"Invalid username or password."* for wrong password, unknown username, disabled
+  user, or locked account (until lock expires). Successful login clears per-username and per-(username,IP) counters.
+- **Audit:** `LOGIN_FAILURE` (username attempted, client IP hashed or truncated in details JSON), `LOGIN_LOCKOUT`,
+  `LOGIN_SUCCESS`, `LOGIN_UNLOCK` (admin action). Optional derived alert when ≥ 3 lockouts in 24 h (reuse ADR-029 alert
+  queries).
+- **ADMIN unlock:** `UserService.unlockAccount(publicId)` clears `locked_until` and audits `LOGIN_UNLOCK`. Document
+  emergency recovery: second ADMIN, or controlled bootstrap env vars only on a blank DB.
+- **Password policy:** minimum **12** characters for all users; bcrypt strength **12** (existing). No composition rules
+  beyond length (NIST SP 800-63B style).
+- **MFA (FR-SEC-08):** before production go-live (Phase 16B), **TOTP** enrolment is mandatory for every user with role
+  `ADMIN`. Store `totp_secret_encrypted` on `app_user` (ADR-025 AAD `app_user:{publicId}:totp_secret`). After enrolment,
+  prod requires a second factor on each new session. Other roles: MFA optional until enabled. Recovery: ADMIN clears
+  the secret; user re-enrols.
+- **Optional network control (FR-SEC-09):** Apache `Require ip` or `kidsklub.security.login-allowed-cidrs` (empty = allow
+  all) for `/login` only.
+
+**Consequences.** In-memory buckets do not share state across multiple web nodes (see ADR-019 Phase 17 note). MFA adds
+a migration and UX in 16B. CAPTCHA is deferred to Phase 17 if MFA plus IP allowlist are insufficient.
+
+**Alternatives.** reCAPTCHA on login (deferred); email-based unlock (no SMTP in MVP); SSO (deferred).
 
 ---
 

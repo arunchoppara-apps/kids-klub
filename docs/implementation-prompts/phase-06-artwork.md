@@ -46,7 +46,19 @@ Phase 5 (job engine, AI module, script).
      script stages (key and instruction), the available part names, and **two few-shot example plans** (elephant,
      apple);
    - `TextGenerationProvider.generateStructured`;
-   - expand parts, normalise, validate, and re-prompt with findings (≤ 2).
+   - expand parts, normalise, validate, and re-prompt with findings (≤ 2);
+   - **ADR-026 rules:**
+     - the shape-first grammar (prefer `CIRCLE`, `ELLIPSE`, `RECT`, `POLYGON` and `PART`; free `PATH` ≤ 6 segments);
+     - stage keys must equal the script's stage keys exactly;
+     - reuse the prompt and the part library proven in the Phase 1B spike (`spike/artwork/`), and the seed gallery
+       as few-shot examples.
+6b. `ArtworkCandidateService`:
+   - generate N candidates (`kidsklub.artwork.candidates`, default 3) and validate each;
+   - render the previews;
+   - rank them with `ArtworkCritic`, an optional vision-model score from 1 to 5 with reasons (flag
+     `feature.artwork-critic`, mock in tests). The score is **advisory**: it orders the candidates in the gate UI and
+     never auto-approves;
+   - persist every valid candidate as an `Artwork` revision, with the top-ranked one active.
 7. `SvgExporter`: OUTLINE (strokes only), COLOURED (fills under strokes), STAGE(n) (cumulative, with new strokes in
    the highlight colour). Whitelisted elements and attributes only, and XML-escaped attribute values.
 8. Minimal `animation.api.AnimationRenderApi.renderFrame(plan, FrameState.FINAL, width, height)`: a Java2D render of
@@ -56,7 +68,9 @@ Phase 5 (job engine, AI module, script).
 10. `ArtworkStepHandler` (`ARTWORK_GENERATION`): idempotent by (project, version). It stores the plan JSON and
     validation report; outline and coloured SVGs; and the preview PNG (1000×1000), under deterministic keys. It saves
     `Artwork` (active, superseding the previous one) and sets `stroke_count`.
-11. `ArtworkReviewGateHandler` (flag `feature.gate.artwork-review`).
+11. `ArtworkReviewGateHandler` (flag `feature.gate.artwork-review`, **default true**, ADR-018 as amended). The
+    gate page shows the candidates side by side with their critic scores and validation warnings. The actions are
+    pick, regenerate (new candidates) and upload SVG.
 12. `SvgUploadImporter`:
     - max 1 MB;
     - a secure XML parser (disallow DOCTYPE, external entities, XInclude);

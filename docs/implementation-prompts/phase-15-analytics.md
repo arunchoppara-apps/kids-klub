@@ -7,7 +7,9 @@ categories and topics perform best).
 
 ## 2. Scope
 **In:**
-- `analytics` module (`video_stats_snapshot`, `channel_daily_stats`, sync jobs, availability flags);
+- `analytics` module: the `video_analytics_snapshot` and `channel_analytics_snapshot` tables (V7), sync jobs, and
+  availability flags in `metrics_availability_json`. The sync jobs run on the **web** role (ADR-003, ADR-024), and
+  the names follow LLD §3.19: `AnalyticsSyncService`, `AnalyticsSyncScheduler`, `AnalyticsQueryService`;
 - production metrics aggregation;
 - the analytics dashboard (Chart.js);
 - CSV export;
@@ -23,17 +25,17 @@ a reconnect prompt).
 Phases 12 and 13.
 
 ## 5. Detailed implementation tasks
-1. `VideoStatsSyncJob` (worker, ShedLock, every 6 h): batches of ≤ 50 ids `videos.list(part=statistics)` (1 unit per
+1. `AnalyticsSyncService.syncVideoStats` (triggered by `AnalyticsSyncScheduler`, web role, ShedLock, every 6 h): batches of ≤ 50 ids `videos.list(part=statistics)` (1 unit per
    call) for videos published in the last 90 days (daily after 90 days, weekly after a year); stores snapshots
    (views, likes, comments; note that for made-for-kids videos, comments are disabled and may be absent, so store
    NULL).
-2. `ChannelAnalyticsSyncJob` (daily, 03:00 Pacific + jitter): `reports.query` for `ids=channel==MINE`, the previous
+2. `AnalyticsSyncService.syncChannelAnalytics` (daily, 03:00 Pacific plus jitter): `reports.query` for `ids=channel==MINE`, the previous
    3 days (data lags 24–72 h; upsert), with metrics `views, estimatedMinutesWatched, averageViewDuration,
    averageViewPercentage, subscribersGained, subscribersLost` and dimensions `day` and per `video` (top 200).
    - **Impressions and CTR are not available via the API:** store NULL with `availability = NOT_AVAILABLE_VIA_API`,
      and in the UI explain that they're visible in YouTube Studio only.
    - Metrics restricted for made-for-kids content are handled gracefully (NULL with a reason).
-3. Production metrics (from internal tables): per project AI cost (`ai_request_log` sum), render durations (step
+3. Production metrics (from internal tables): per project AI cost (`ai_usage_log` sum), render durations (step
    timings), regeneration count, QC first-pass rate, time from topic to publish.
 4. Dashboards:
    - Overview: views over 30/90 days, watch time, subscribers net, top videos, best categories (views per video, avg
@@ -47,7 +49,7 @@ Phases 12 and 13.
 7. Data retention: snapshot thinning (keep daily for 90 days, weekly after) via a monthly job.
 
 ## 6. Classes/packages
-`analytics.{api.AnalyticsApi, domain.VideoStatsSnapshot, domain.ChannelDailyStats, service.AnalyticsQueryService, service.ProductionMetricsService, integration.youtube.YouTubeAnalyticsClient, job.VideoStatsSyncJob, job.ChannelAnalyticsSyncJob, job.SnapshotThinningJob, web.AnalyticsController, web.AnalyticsExportController}`
+`analytics.{api.AnalyticsApi, domain.VideoAnalyticsSnapshot, domain.ChannelAnalyticsSnapshot, service.AnalyticsSyncService, service.AnalyticsQueryService, service.ProductionMetricsService, job.AnalyticsSyncScheduler, job.SnapshotThinningJob, web.AnalyticsController, web.AnalyticsExportController}`. The YouTube clients come from `publishing.integration.YouTubeClientFactory`, through the publishing API.
 
 ## 7. Database changes
 None expected (V7). Indexes for time-range queries are verified by EXPLAIN on MySQL (Testcontainers) and documented.

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="content">
+  <div class="alert alert-warning" th:if="${userForm.lockedUntil != null}" role="status">
+    Locked until <span th:text="${userForm.lockedUntil}"></span>
+    <form th:if="${editing}" th:action="@{/settings/users/{id}/unlock(id=${publicId})}" method="post" class="d-inline">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+      <button type="submit" class="btn btn-sm btn-outline-warning ms-2">Unlock</button>
+    </form>
+  </div>
+  <form th:action="${editing} ? @{/settings/users/{id}(id=${publicId})} : @{/settings/users}" method="post" class="vstack gap-3">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <div th:object="${userForm}">
+      <div class="mb-3">
+        <label class="form-label" for="username">Username</label>
+        <input id="username" class="form-control" th:field="*{username}" th:readonly="${editing}"/>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="email">Email</label>
+        <input id="email" class="form-control" th:field="*{email}"/>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="displayName">Display name</label>
+        <input id="displayName" class="form-control" th:field="*{displayName}"/>
+      </div>
+      <div class="mb-3" th:if="${!editing}">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" class="form-control" th:field="*{password}" type="password"/>
+      </div>
+      <div class="mb-3 form-check">
+        <input class="form-check-input" type="checkbox" th:field="*{enabled}" id="enabled"/>
+        <label class="form-check-label" for="enabled">Enabled</label>
+      </div>
+      <fieldset class="mb-3">
+        <legend class="form-label">Roles</legend>
+        <div class="form-check" th:each="role : ${roles}">
+          <input class="form-check-input" type="checkbox" th:field="*{roles}" th:value="${role}" th:id="${'role-' + role}"/>
+          <label class="form-check-label" th:for="${'role-' + role}" th:text="${role}">ROLE</label>
+        </div>
+      </fieldset>
+    </div>
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+  <form th:if="${editing}" th:action="@{/settings/users/{id}/reset-password(id=${publicId})}" method="post" class="mt-4 vstack gap-2">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <label class="form-label" for="newPassword">Reset password</label>
+    <input id="newPassword" class="form-control" name="newPassword" type="password"/>
+    <button class="btn btn-outline-secondary" type="submit">Reset password</button>
+  </form>
+</th:block>
+</body>
+</html>

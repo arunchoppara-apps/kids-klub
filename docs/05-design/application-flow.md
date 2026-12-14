@@ -4,7 +4,8 @@
 
 | Area | Route | Method | Role | Controller |
 |---|---|---|---|---|
-| Auth | `/login`, `/logout` | GET/POST | public / any | Spring Security |
+| Auth | `/login`, `/logout` | GET/POST | public / any | `LoginController`, Spring Security (`LoginAttemptService` before authenticate, ADR-030) |
+| Auth (16B) | `/mfa/enrol`, `/mfa/verify` | GET/POST | authenticated | `MfaController` (TOTP required for ADMIN in prod) |
 | Dashboard | `/` | GET | any | `DashboardController` |
 | Categories | `/categories`, `/categories/new`, `/categories/{id}/edit`, `/categories/{id}/deactivate`, `/categories/{id}/delete` | GET/POST | ADMIN, CONTENT_MANAGER | `CategoryController` |
 | Topics | `/topics`, `/topics/new`, `/topics/{id}`, `/topics/{id}/edit`, `/topics/suggest`, `/topics/import` | GET/POST | ADMIN, CONTENT_MANAGER (VIEWER read) | `TopicController` |

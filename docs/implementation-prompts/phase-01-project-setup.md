@@ -91,7 +91,9 @@ Phase 0.
       - classes in `..web..` must not depend on `..repository..`;
       - `shared` must not depend on other modules.
       These rules pass trivially now and become meaningful as modules appear.
-11. **CI:** `.github/workflows/ci.yml` as in `docs/06-implementation/testing-strategy.md §5`.
+11. **CI:** `.github/workflows/ci.yml` as in `docs/06-implementation/testing-strategy.md §5`. Also add
+    `.github/dependabot.yml` (weekly updates for Maven and GitHub Actions). The architecture review moved dependency
+    scanning from Phase 17 to Phase 1. Exclude `spike/` from the main build (it's used by Phase 1B).
 12. **README.md** (root): project summary, link to `docs/README.md`, quick start (`mvnw spring-boot:run` with the
     local profile), and requirements.
 
@@ -130,13 +132,13 @@ and connects (proves Docker and Testcontainers work). It is skipped if Docker is
 - No secrets committed; `.env.example` present.
 
 ## 14. Completion checklist
-- [ ] pom.xml, wrapper, hygiene files
-- [ ] Application class + shared config
-- [ ] Profiles + logging
-- [ ] Placeholder UI
-- [ ] Tests (unit, context, ArchUnit)
-- [ ] CI workflow
-- [ ] README + docs updated
+- [x] pom.xml, wrapper, hygiene files
+- [x] Application class + shared config
+- [x] Profiles + logging
+- [x] Placeholder UI
+- [x] Tests (unit, context, ArchUnit)
+- [x] CI workflow
+- [x] README + docs updated
 
 ## 15. Known limitations
 No security (the app is open on localhost until Phase 3). No DB schema yet. The landing page is a placeholder.
@@ -165,7 +167,7 @@ Maven project (Spring Boot latest 3.5.x, Java 21) with the listed dependencies/p
 annotations, ClockConfig, TraceIdFilter, BuildInfoContributor), placeholder HomeController + home.html
 (mark PLACEHOLDER(phase-03)), application*.yml for base/local/dev/prod/test, logback-spring.xml (console for
 local/dev/test, JSON for prod), actuator health/info, tests (context, web slice, node-role condition, TraceIdFilter,
-ArchUnit rules), GitHub Actions CI, root README.
+ArchUnit rules), GitHub Actions CI + .github/dependabot.yml, root README. Also read docs/architecture-review.md.
 
 CONSTRAINTS:
 - Do NOT add Spring Security, entities, or Flyway migrations (later phases).

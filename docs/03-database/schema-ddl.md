@@ -377,6 +377,8 @@ CREATE TABLE youtube_channel (
   upload_lead_time_minutes  INT          NOT NULL DEFAULT 360,
   connected_by              VARCHAR(100) NULL,
   connected_at              DATETIME(6)  NULL,
+  last_verified_at          DATETIME(6)  NULL,       -- ChannelHealthJob (channels.list)
+  uploads_playlist_id       VARCHAR(64)  NULL,       -- contentDetails.relatedPlaylists.uploads (duplicate-upload check)
   created_at                DATETIME(6)  NOT NULL,
   updated_at                DATETIME(6)  NOT NULL,
   created_by                VARCHAR(100) NULL,
@@ -390,9 +392,9 @@ CREATE TABLE oauth_credential (
   id                       BIGINT AUTO_INCREMENT PRIMARY KEY,
   channel_id               BIGINT        NOT NULL,
   provider                 VARCHAR(20)   NOT NULL DEFAULT 'GOOGLE',
-  access_token_enc         TEXT          NOT NULL,   -- AES-256-GCM: base64(iv|ciphertext|tag)
+  access_token_enc         TEXT          NOT NULL,   -- ADR-025: 'v1:{kid}:{base64(iv|ciphertext|tag)}'
   refresh_token_enc        TEXT          NOT NULL,
-  key_id                   VARCHAR(20)   NOT NULL,
+  key_id                   VARCHAR(20)   NOT NULL,   -- denormalised active kid, for re-encryption queries
   token_type               VARCHAR(20)   NOT NULL DEFAULT 'Bearer',
   scopes                   VARCHAR(1000) NOT NULL,
   access_token_expires_at  DATETIME(6)   NOT NULL,
@@ -773,6 +775,48 @@ CREATE TABLE approval_decision (
   CONSTRAINT fk_approval_report FOREIGN KEY (quality_report_id) REFERENCES video_quality_report (id)
 );
 CREATE INDEX idx_approval_project ON approval_decision (project_id, decided_at);
+
+-- ADR-027: the exact metadata the reviewer approves; upload uses only the frozen row
+CREATE TABLE publish_metadata (
+  id                        BIGINT AUTO_INCREMENT PRIMARY KEY,
+  public_id                 CHAR(36)      NOT NULL,
+  project_id                BIGINT        NOT NULL,
+  project_version           INT           NOT NULL,
+  title                     VARCHAR(100)  NOT NULL,
+  description               TEXT          NOT NULL,   -- includes disclosure + attribution lines; <= 5000 bytes
+  tags                      VARCHAR(500)  NOT NULL,
+  category_id               VARCHAR(10)   NOT NULL,
+  language                  VARCHAR(10)   NOT NULL,
+  made_for_kids             BOOLEAN       NOT NULL,
+  contains_synthetic_media  BOOLEAN       NOT NULL,
+  edited                    BOOLEAN       NOT NULL DEFAULT FALSE,
+  frozen_at                 DATETIME(6)   NULL,       -- set on approval
+  approval_decision_id      BIGINT        NULL,
+  created_at                DATETIME(6)   NOT NULL,
+  updated_at                DATETIME(6)   NOT NULL,
+  created_by                VARCHAR(100)  NULL,
+  updated_by                VARCHAR(100)  NULL,
+  version                   BIGINT        NOT NULL DEFAULT 0,
+  CONSTRAINT uk_publish_metadata_public_id UNIQUE (public_id),
+  CONSTRAINT uk_publish_metadata_version UNIQUE (project_id, project_version),
+  CONSTRAINT fk_publish_metadata_project FOREIGN KEY (project_id) REFERENCES video_project (id),
+  CONSTRAINT fk_publish_metadata_approval FOREIGN KEY (approval_decision_id) REFERENCES approval_decision (id)
+);
+
+-- ADR-029: worker visibility for the web node (dashboard, health)
+CREATE TABLE worker_node (
+  id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
+  node_id             VARCHAR(100)  NOT NULL,     -- hostname:pid
+  roles               VARCHAR(40)   NOT NULL,
+  app_version         VARCHAR(40)   NOT NULL,
+  started_at          DATETIME(6)   NOT NULL,
+  heartbeat_at        DATETIME(6)   NOT NULL,     -- DB time
+  free_scratch_bytes  BIGINT        NULL,
+  running_steps       INT           NOT NULL DEFAULT 0,
+  status              VARCHAR(20)   NOT NULL,     -- UP, DRAINING, DOWN (derived when heartbeat is stale)
+  CONSTRAINT uk_worker_node UNIQUE (node_id)
+);
+CREATE INDEX idx_worker_node_heartbeat ON worker_node (heartbeat_at);
 ```
 
 ## V7__publishing_calendar_analytics.sql
@@ -788,7 +832,8 @@ CREATE TABLE youtube_video (
   title                     VARCHAR(100) NOT NULL,
   privacy_status            VARCHAR(20)  NOT NULL,   -- PRIVATE, UNLISTED, PUBLIC
   publish_at                DATETIME(6)  NULL,
-  publish_state             VARCHAR(30)  NOT NULL,   -- UPLOADING, UPLOADED, SCHEDULED_ON_YOUTUBE, LIVE, PRIVATE, REMOVED, FAILED
+  publish_state             VARCHAR(30)  NOT NULL,   -- UPLOADING, UPLOADED, SCHEDULED_ON_YOUTUBE, LIVE, PRIVATE, MANUAL, REMOVED, FAILED
+  publish_metadata_id       BIGINT       NULL,       -- frozen metadata used (ADR-027)
   made_for_kids             BOOLEAN      NOT NULL,
   contains_synthetic_media  BOOLEAN      NOT NULL,
   processing_status         VARCHAR(30)  NULL,       -- from videos.list processingDetails
@@ -804,8 +849,10 @@ CREATE TABLE youtube_video (
   version                   BIGINT       NOT NULL DEFAULT 0,
   CONSTRAINT uk_youtube_video_public_id UNIQUE (public_id),
   CONSTRAINT uk_youtube_video_ytid UNIQUE (youtube_video_id),
+  CONSTRAINT uk_youtube_video_target UNIQUE (project_id, project_version, channel_id),  -- one upload per version+channel (idempotency)
   CONSTRAINT fk_youtube_video_project FOREIGN KEY (project_id) REFERENCES video_project (id),
-  CONSTRAINT fk_youtube_video_channel FOREIGN KEY (channel_id) REFERENCES youtube_channel (id)
+  CONSTRAINT fk_youtube_video_channel FOREIGN KEY (channel_id) REFERENCES youtube_channel (id),
+  CONSTRAINT fk_youtube_video_metadata FOREIGN KEY (publish_metadata_id) REFERENCES publish_metadata (id)
 );
 CREATE INDEX idx_youtube_video_project ON youtube_video (project_id);
 CREATE INDEX idx_youtube_video_state ON youtube_video (channel_id, publish_state);
@@ -848,7 +895,7 @@ CREATE TABLE publishing_schedule (
   rule_id               BIGINT        NULL,
   slot_at               DATETIME(6)   NOT NULL,   -- UTC publish instant
   upload_at             DATETIME(6)   NOT NULL,   -- slot_at - lead time
-  status                VARCHAR(30)   NOT NULL,   -- PENDING, UPLOADING, SCHEDULED_ON_YOUTUBE, PUBLISHED, FAILED, CANCELLED
+  status                VARCHAR(30)   NOT NULL,   -- PENDING, UPLOADING, SCHEDULED_ON_YOUTUBE, PUBLISHED, FAILED, MISSED, CANCELLED
   active_project_guard  BIGINT        NULL,       -- = project_id while not terminal
   active_slot_guard     VARCHAR(100)  NULL,       -- = 'channelId:epochSecond(slot_at)' while not terminal
   job_id                BIGINT        NULL,
@@ -940,12 +987,25 @@ CREATE TABLE channel_analytics_snapshot (
 );
 ```
 
+## V10__user_mfa.sql (Phase 16B, FR-SEC-08)
+
+```sql
+ALTER TABLE app_user
+  ADD COLUMN totp_secret_encrypted VARCHAR(512) NULL,
+  ADD COLUMN mfa_enrolled_at      DATETIME(6)  NULL;
+```
+
+`totp_secret_encrypted` uses the ADR-025 format; AAD `app_user:{public_id}:totp_secret`. NULL means MFA not enrolled.
+
+---
+
 ## Guard-column semantics
 
 | Guard | Set when | Cleared when | Effect |
 |---|---|---|---|
 | `video_job.active_project_guard` | Job of type PRODUCTION/REGENERATION/COMPILATION created (value = `project_id`). PUBLISH jobs use the negative value (`-project_id`), giving a separate family | Job reaches SUCCEEDED/FAILED/CANCELLED | At most one active production job and one active publish job per project |
-| `publishing_schedule.active_project_guard` | Schedule created | Status → PUBLISHED / CANCELLED / FAILED (terminal) | A project cannot be scheduled twice |
+| `publishing_schedule.active_project_guard` | Schedule created | Status → PUBLISHED / CANCELLED / FAILED / MISSED (terminal) | A project cannot be scheduled twice |
+| `youtube_video` unique (`project_id`, `project_version`, `channel_id`) | Row created before the upload session starts | Never (permanent) | A version is uploaded to a channel at most once; retries resume the same row (ADR-022) |
 | `publishing_schedule.active_slot_guard` | Schedule created | Terminal status | One video per channel slot |
 
 A FAILED job keeps `active_project_guard` NULL, so a retry creates a new run or reactivates the job: retry sets the

@@ -46,7 +46,8 @@ Phase 6.
 4. `PathMeasure`: flatten (`FlatteningPathIterator`, flatness 0.5 px at output scale), cumulative segment lengths,
    `subPath(fraction)` returning a `Path2D` up to the fraction (interpolating within the last segment), and
    `pointAt(fraction)` for the cursor.
-5. `TimelineBuilder`: the algorithm in `video-generation-workflow.md §3`, producing frame-exact segments. Input
+5. `TimelineBuilder`: the algorithm in `video-generation-workflow.md §3`, producing frame-exact segments **for the
+   full programme** (template intro, scenes and outro, with transitions as overlaps, ADR-028). Input
    `SceneDurations` comes from an interface `NarrationDurationProvider`. The Phase 7 implementation is
    `EstimatedNarrationDurationProvider` (words ÷ 2.5 wps), marked `PLACEHOLDER(phase-08)` and replaced by measured
    durations in Phase 8.

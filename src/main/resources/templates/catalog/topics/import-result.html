@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{nimbus/layouts/app}" lang="en">
+<head>
+  <th:block layout:fragment="htmlhead">
+    <th:block th:replace="~{fragments/kidsklub-head :: head}"/>
+  </th:block>
+</head>
+<body>
+<th:block layout:fragment="content">
+  <p th:text="'Imported ' + ${report.successCount()} + ' of ' + ${report.totalRows()} + ' rows.'">Summary</p>
+  <table class="table nm-table table-sm">
+    <thead>
+    <tr><th>Row</th><th>Result</th><th>Message</th></tr>
+    </thead>
+    <tbody>
+    <tr th:each="row : ${report.rows()}">
+      <td th:text="${row.rowNumber()}">1</td>
+      <td th:text="${row.success()} ? 'OK' : 'Failed'">OK</td>
+      <td th:text="${row.message()}">msg</td>
+    </tr>
+    </tbody>
+  </table>
+  <a class="btn btn-outline-secondary" th:href="@{/topics}">Back to topics</a>
+</th:block>
+</body>
+</html>
