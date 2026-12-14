@@ -30,7 +30,7 @@
         <json-schema-validator.version>1.5.6</json-schema-validator.version>
         <bucket4j.version>8.10.1</bucket4j.version>
         <nimbus-theme.version>0.1.0-SNAPSHOT</nimbus-theme.version>
-        <commons-text.version>1.13.0</commons-text.version>
+        <commons-text.version>1.15.0</commons-text.version>
         <shedlock.version>6.3.0</shedlock.version>
     </properties>
 
